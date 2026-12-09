@@ -70,10 +70,10 @@ const ERROR_CODE_LABELS = {
 };
 
 const CHART_CAPTIONS = {
-  chart_1_three_pillars: "So sánh 3 trụ cột: Chất lượng – Độ chính xác – Truy xuất nguồn",
-  chart_2_error_taxonomy: "Phân bố lỗi R1, G1–G5 ở AI Thường so với Mô hình Đề xuất",
-  chart_3_human_mttv: "Thời gian con người kiểm chứng báo cáo (MTTV) & tỷ lệ phát hiện lỗi",
-  chart_4_likert_survey: "Điểm khảo sát trải nghiệm người dùng & chuyên gia (Thang Likert 1–5)",
+  chart_1_three_pillars: "Biểu đồ 1: So sánh 3 trụ cột (Chất lượng – Độ chính xác – Truy xuất nguồn)",
+  chart_2_citation_and_faithfulness: "Biểu đồ 2: Độ trung thực, Chính xác số liệu & Trích dẫn nguồn",
+  chart_3_error_taxonomy: "Biểu đồ 3: Phân bố lỗi R1, G1–G5 & Tỷ lệ hệ thống Đề xuất chặn sớm",
+  chart_4_demo_schema_survey: "Biểu đồ 4: Kết quả khảo sát thời gian kiểm chứng (MTTV) & Thang Likert",
 };
 
 const STATUS_BADGE = {
@@ -308,6 +308,52 @@ async function preloadInitialEvidence() {
   }
 }
 
+function splitPipeCells(line) {
+  const trimmed = line.trim().replace(/^\|/, "").replace(/\|$/, "");
+  return trimmed.split("|").map((cell) => cell.trim());
+}
+
+function isPipeTableSeparator(line) {
+  return /^\|\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?$/.test(line.trim());
+}
+
+function formatChunkText(text) {
+  const lines = String(text ?? "").split(/\r?\n/);
+  const parts = [];
+  let proseBuf = [];
+
+  const flushProse = () => {
+    if (!proseBuf.length) return;
+    parts.push(`<div class="chunk-prose">${esc(proseBuf.join("\n"))}</div>`);
+    proseBuf = [];
+  };
+
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i].trim();
+    if (line.startsWith("|") && i + 1 < lines.length && isPipeTableSeparator(lines[i + 1])) {
+      flushProse();
+      const headers = splitPipeCells(lines[i]);
+      i += 2;
+      const bodyRows = [];
+      while (i < lines.length && lines[i].trim().startsWith("|")) {
+        bodyRows.push(splitPipeCells(lines[i]));
+        i += 1;
+      }
+      const thead = `<thead><tr>${headers.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead>`;
+      const tbody = `<tbody>${bodyRows
+        .map((row) => `<tr>${row.map((cell) => `<td>${esc(cell)}</td>`).join("")}</tr>`)
+        .join("")}</tbody>`;
+      parts.push(`<div class="chunk-table-wrap"><table class="chunk-table">${thead}${tbody}</table></div>`);
+      continue;
+    }
+    proseBuf.push(lines[i]);
+    i += 1;
+  }
+  flushProse();
+  return parts.join("");
+}
+
 function renderEvidencePanel(containerEl, evidenceMap) {
   if (!containerEl) return;
   const entries = Object.values(evidenceMap || {});
@@ -327,7 +373,7 @@ function renderEvidencePanel(containerEl, evidenceMap) {
           <span>[${esc(chunk.chunk_id)}] • ${esc(chunk.doc_title || chunk.doc_id)}</span>
           <span class="muted-small">${esc(chunk.section_title || "")}</span>
         </div>
-        <div class="evidence-text">${esc(chunk.text)}</div>
+        <div class="evidence-text">${formatChunkText(chunk.text)}</div>
       </div>
     `
     )
@@ -988,11 +1034,12 @@ function renderCharts(chartPaths) {
   }
   box.innerHTML = chartPaths
     .map((p) => {
+      const src = p.startsWith("/") || p.startsWith("http") ? p : `/charts/${p}`;
       const stem = p.split("/").pop().replace(/\.png$/i, "");
       const caption = CHART_CAPTIONS[stem] || stem;
       return `
         <div class="chart-card">
-          <img src="${esc(p)}?t=${Date.now()}" alt="${esc(caption)}" loading="lazy" />
+          <img src="${esc(src)}?t=${Date.now()}" alt="${esc(caption)}" loading="lazy" />
           <div class="chart-caption">${esc(caption)}</div>
         </div>
       `;

@@ -284,70 +284,79 @@
           </div>
         </div>
 
-        <div class="two-col survey-ab-grid">
-          <div class="subcard survey-version-card" id="survey-card-a">
-            <div class="timer-bar">
-              <div>
-                <strong>Phiên bản A</strong>
-                <div class="muted-small">Đồng hồ đo MTTV bản A</div>
+        <div class="survey-split">
+          <div class="survey-ab-column">
+            <div class="subcard survey-version-card" id="survey-card-a">
+              <div class="timer-bar">
+                <div>
+                  <strong>Phiên bản A</strong>
+                  <div class="muted-small">Đồng hồ đo MTTV bản A</div>
+                </div>
+                <div class="timer-controls">
+                  <span id="timer-a-display" class="timer-badge">00:00</span>
+                  <button type="button" class="btn btn-sm btn-outline" id="btn-timer-a">▶ Đang chấm A</button>
+                </div>
               </div>
-              <div class="timer-controls">
-                <span id="timer-a-display" class="timer-badge">00:00</span>
-                <button type="button" class="btn btn-sm btn-outline" id="btn-timer-a">▶ Đang chấm A</button>
+              <div id="survey-claims-a" class="claims-list"></div>
+              <div class="rubric-box">
+                <div class="rubric-title">Chấm điểm Phiên bản A (1 = Rất kém, 5 = Rất tốt)</div>
+                <div class="likert-row">
+                  <span>Chất lượng trình bày &amp; đầy đủ ý</span>
+                  <div class="likert-pills" data-likert-group="rubric_a_quality" data-default="3"></div>
+                </div>
+                <div class="likert-row">
+                  <span>Độ chính xác số liệu &amp; sự thật</span>
+                  <div class="likert-pills" data-likert-group="rubric_a_accuracy" data-default="3"></div>
+                </div>
+                <div class="likert-row">
+                  <span>Mức độ dễ đối chiếu nguồn gốc</span>
+                  <div class="likert-pills" data-likert-group="rubric_a_traceability" data-default="3"></div>
+                </div>
               </div>
             </div>
-            <div id="survey-claims-a" class="claims-list"></div>
-            <div class="rubric-box">
-              <div class="rubric-title">Chấm điểm Phiên bản A (1 = Rất kém, 5 = Rất tốt)</div>
-              <div class="likert-row">
-                <span>Chất lượng trình bày &amp; đầy đủ ý</span>
-                <div class="likert-pills" data-likert-group="rubric_a_quality" data-default="3"></div>
+
+            <div class="subcard survey-version-card" id="survey-card-b">
+              <div class="timer-bar">
+                <div>
+                  <strong>Phiên bản B</strong>
+                  <div class="muted-small">Đồng hồ đo MTTV bản B</div>
+                </div>
+                <div class="timer-controls">
+                  <span id="timer-b-display" class="timer-badge">00:00</span>
+                  <button type="button" class="btn btn-sm btn-outline" id="btn-timer-b">▶ Chuyển chấm B</button>
+                </div>
               </div>
-              <div class="likert-row">
-                <span>Độ chính xác số liệu &amp; sự thật</span>
-                <div class="likert-pills" data-likert-group="rubric_a_accuracy" data-default="3"></div>
-              </div>
-              <div class="likert-row">
-                <span>Mức độ dễ đối chiếu nguồn gốc</span>
-                <div class="likert-pills" data-likert-group="rubric_a_traceability" data-default="3"></div>
+              <div id="survey-claims-b" class="claims-list"></div>
+              <div class="rubric-box">
+                <div class="rubric-title">Chấm điểm Phiên bản B (1 = Rất kém, 5 = Rất tốt)</div>
+                <div class="likert-row">
+                  <span>Chất lượng trình bày &amp; đầy đủ ý</span>
+                  <div class="likert-pills" data-likert-group="rubric_b_quality" data-default="4"></div>
+                </div>
+                <div class="likert-row">
+                  <span>Độ chính xác số liệu &amp; sự thật</span>
+                  <div class="likert-pills" data-likert-group="rubric_b_accuracy" data-default="4"></div>
+                </div>
+                <div class="likert-row">
+                  <span>Mức độ dễ đối chiếu nguồn gốc</span>
+                  <div class="likert-pills" data-likert-group="rubric_b_traceability" data-default="4"></div>
+                </div>
               </div>
             </div>
           </div>
 
-          <div class="subcard survey-version-card" id="survey-card-b">
-            <div class="timer-bar">
-              <div>
-                <strong>Phiên bản B</strong>
-                <div class="muted-small">Đồng hồ đo MTTV bản B</div>
+          <aside class="survey-evidence-aside">
+            <div class="subcard survey-evidence-card">
+              <div class="card-header">
+                <div>
+                  <h4>📖 Tài liệu gốc đối chiếu</h4>
+                  <p class="card-sub">Đối chiếu trực tiếp khi chấm A và B — bấm mã <code>[DOCxx_Cyy]</code> để cuộn nhanh.</p>
+                </div>
               </div>
-              <div class="timer-controls">
-                <span id="timer-b-display" class="timer-badge">00:00</span>
-                <button type="button" class="btn btn-sm btn-outline" id="btn-timer-b">▶ Chuyển chấm B</button>
-              </div>
+              <div id="survey-evidence" class="evidence-list"></div>
             </div>
-            <div id="survey-claims-b" class="claims-list"></div>
-            <div class="rubric-box">
-              <div class="rubric-title">Chấm điểm Phiên bản B (1 = Rất kém, 5 = Rất tốt)</div>
-              <div class="likert-row">
-                <span>Chất lượng trình bày &amp; đầy đủ ý</span>
-                <div class="likert-pills" data-likert-group="rubric_b_quality" data-default="4"></div>
-              </div>
-              <div class="likert-row">
-                <span>Độ chính xác số liệu &amp; sự thật</span>
-                <div class="likert-pills" data-likert-group="rubric_b_accuracy" data-default="4"></div>
-              </div>
-              <div class="likert-row">
-                <span>Mức độ dễ đối chiếu nguồn gốc</span>
-                <div class="likert-pills" data-likert-group="rubric_b_traceability" data-default="4"></div>
-              </div>
-            </div>
-          </div>
+          </aside>
         </div>
-
-        <details class="survey-evidence-wrap" open>
-          <summary>📖 Đoạn tài liệu gốc để người đánh giá đối chiếu khi làm khảo sát</summary>
-          <div id="survey-evidence" class="evidence-list survey-evidence-list"></div>
-        </details>
       </div>
 
       <!-- STEP 3 & 4 -->

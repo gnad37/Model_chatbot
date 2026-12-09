@@ -834,9 +834,49 @@ textarea:focus {
 
 .evidence-text {
   font-size: 0.83rem;
-  white-space: pre-wrap;
   color: #1e293b;
   line-height: 1.5;
+}
+
+.chunk-prose {
+  white-space: pre-wrap;
+}
+
+.chunk-table-wrap {
+  overflow-x: auto;
+  margin: 0.45rem 0;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: #ffffff;
+}
+
+.chunk-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.77rem;
+}
+
+.chunk-table th,
+.chunk-table td {
+  border-bottom: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  padding: 0.35rem 0.5rem;
+  text-align: left;
+}
+
+.chunk-table th:last-child,
+.chunk-table td:last-child {
+  border-right: none;
+}
+
+.chunk-table th {
+  background: #eff6ff;
+  color: #1e3a8a;
+  font-weight: 700;
+}
+
+.chunk-table tbody tr:last-child td {
+  border-bottom: none;
 }
 
 /* SANDBOX */
@@ -1072,24 +1112,34 @@ textarea:focus {
   color: #ffffff;
 }
 
-.survey-evidence-wrap {
-  margin-top: 1rem;
-  background: var(--surface-soft);
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  padding: 0.7rem 0.85rem;
+.survey-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(300px, 1fr);
+  gap: 1rem;
+  align-items: start;
 }
 
-.survey-evidence-wrap summary {
-  cursor: pointer;
-  font-weight: 700;
-  font-size: 0.86rem;
-  color: var(--primary);
+.survey-ab-column {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
 }
 
-.survey-evidence-list {
-  margin-top: 0.65rem;
-  max-height: 280px;
+.survey-evidence-aside {
+  position: sticky;
+  top: 3.7rem;
+}
+
+.survey-evidence-card {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 5rem);
+}
+
+.survey-evidence-card h4 {
+  margin: 0;
+  font-size: 0.96rem;
+  color: var(--text);
 }
 
 .final-survey-grid {
@@ -1300,6 +1350,8 @@ textarea:focus {
   height: auto;
   border-radius: 6px;
   display: block;
+  background: #ffffff;
+  padding: 0.35rem;
 }
 
 .chart-caption {
@@ -1327,19 +1379,6 @@ textarea:focus {
 
 /* RESPONSIVE */
 @media (max-width: 1080px) {
-  .workbench-split,
-  .corpus-split {
-    grid-template-columns: 1fr;
-  }
-
-  .workbench-evidence {
-    position: static;
-  }
-
-  .evidence-card {
-    max-height: 460px;
-  }
-
   .control-grid,
   .survey-setup-grid {
     grid-template-columns: 1fr;
@@ -1348,6 +1387,24 @@ textarea:focus {
   .kpi-grid,
   .survey-stats-box {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 860px) {
+  .workbench-split,
+  .survey-split,
+  .corpus-split {
+    grid-template-columns: 1fr;
+  }
+
+  .workbench-evidence,
+  .survey-evidence-aside {
+    position: static;
+  }
+
+  .evidence-card,
+  .survey-evidence-card {
+    max-height: 460px;
   }
 }
 
