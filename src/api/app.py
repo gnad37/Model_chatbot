@@ -6,6 +6,7 @@ import csv
 import json
 import random
 import re
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -298,10 +299,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             b_pipe = st.baseline_pipe
             p_pipe = st.proposed_pipe
 
-        b_res = b_pipe.run(req.query, top_k=top_k_b)
-        b_res.metrics = evaluate_report(b_res, matched_task)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            b_fut = pool.submit(b_pipe.run, req.query, top_k_b)
+            p_fut = pool.submit(p_pipe.run, req.query, top_k_p)
+            b_res = b_fut.result()
+            p_res = p_fut.result()
 
-        p_res = p_pipe.run(req.query, top_k=top_k_p)
+        b_res.metrics = evaluate_report(b_res, matched_task)
         p_res.metrics = evaluate_report(p_res, matched_task)
 
         ev_map = build_evidence_map(

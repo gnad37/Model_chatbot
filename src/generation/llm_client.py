@@ -97,6 +97,7 @@ class UnifiedLLMClient:
     def __init__(self, settings: Settings | None = None) -> None:
         self.settings = settings or get_settings()
         self.active_provider = self._resolve_provider()
+        self._preferred_gemini_model: str | None = None
 
     def _check_ollama_alive(self) -> bool:
         try:
@@ -124,6 +125,9 @@ class UnifiedLLMClient:
         fallback_raw = getattr(self.settings, "gemini_fallback_models", "") or ""
         fallbacks = [m.strip() for m in fallback_raw.split(",") if m.strip()]
         candidates_models = list(dict.fromkeys([self.settings.gemini_model] + fallbacks))
+        preferred = self._preferred_gemini_model
+        if preferred and preferred in candidates_models:
+            candidates_models = [preferred] + [m for m in candidates_models if m != preferred]
 
         headers = {
             "x-goog-api-key": self.settings.gemini_api_key,
@@ -138,12 +142,20 @@ class UnifiedLLMClient:
             },
         }
         delay = float(getattr(self.settings, "gemini_rate_limit_delay", 0.0) or 0.0)
-        max_retries = int(getattr(self.settings, "gemini_max_retries", 2) or 2)
+        max_retries = int(getattr(self.settings, "gemini_max_retries", 1) or 1)
         if delay > 0:
             time.sleep(delay)
 
+        per_call_timeout = float(self.settings.llm_timeout_seconds)
+        overall_budget = min(max(per_call_timeout * 1.8, 12.0), 35.0)
+        deadline = time.monotonic() + overall_budget
+
         last_exc: Exception | None = None
-        for model_name in candidates_models:
+        for idx, model_name in enumerate(candidates_models):
+            remaining = deadline - time.monotonic()
+            if remaining < 2.0:
+                break
+
             url = (
                 f"https://generativelanguage.googleapis.com/v1beta/models/"
                 f"{model_name}:generateContent"
@@ -156,29 +168,35 @@ class UnifiedLLMClient:
             if "flash-lite" not in model_name.lower():
                 payload["generationConfig"]["thinkingConfig"] = {"thinkingBudget": 0}
 
+            has_more_models = idx < len(candidates_models) - 1
             for attempt in range(max_retries + 1):
+                remaining = deadline - time.monotonic()
+                if remaining < 2.0:
+                    break
                 try:
                     resp = httpx.post(
                         url,
                         headers=headers,
                         json=payload,
-                        timeout=self.settings.llm_timeout_seconds,
+                        timeout=min(per_call_timeout, remaining),
                     )
                     if resp.status_code == 400 and "thinkingConfig" in payload["generationConfig"]:
                         payload["generationConfig"].pop("thinkingConfig", None)
                         continue
                     if resp.status_code in (429, 503):
+                        last_exc = RuntimeError(f"Gemini ({model_name}) HTTP {resp.status_code}")
+                        if has_more_models:
+                            logger.warning(
+                                "Gemini (%s) HTTP %s; failing over immediately.",
+                                model_name,
+                                resp.status_code,
+                            )
+                            break
                         if attempt < max_retries:
                             retry_after = resp.headers.get("Retry-After")
-                            wait_s = float(retry_after) if (retry_after and retry_after.isdigit()) else 2.0 * (2 ** attempt)
-                            logger.warning(
-                                "Gemini (%s) HTTP %s; retrying in %.1fs (%d/%d).",
-                                model_name, resp.status_code, wait_s, attempt + 1, max_retries,
-                            )
-                            time.sleep(min(wait_s, 15.0))
+                            wait_s = float(retry_after) if (retry_after and retry_after.isdigit()) else 1.5
+                            time.sleep(min(wait_s, 2.0))
                             continue
-                        last_exc = RuntimeError(f"Gemini ({model_name}) HTTP {resp.status_code}")
-                        logger.warning("Gemini (%s) exhausted retries with %s; failing over.", model_name, resp.status_code)
                         break
 
                     resp.raise_for_status()
@@ -194,15 +212,16 @@ class UnifiedLLMClient:
                     ).strip()
                     if not text:
                         raise RuntimeError(f"Gemini ({model_name}) returned empty non-thought text")
+                    self._preferred_gemini_model = model_name
                     return text, model_name
                 except httpx.HTTPStatusError as exc:
                     last_exc = RuntimeError(f"Gemini ({model_name}) HTTP {exc.response.status_code}: {exc.response.text[:200]}")
                     break
                 except Exception as exc:
                     last_exc = exc
-                    if attempt >= max_retries:
+                    if has_more_models or attempt >= max_retries:
                         break
-                    time.sleep(1.5 * (attempt + 1))
+                    time.sleep(1.0)
 
         raise last_exc or RuntimeError("All Gemini models failed")
 

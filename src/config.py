@@ -48,17 +48,17 @@ class Settings(BaseSettings):
     # LLM settings
     llm_provider: str = "auto"  # auto | gemini | openai | groq | ollama | local_extractive
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-3.5-flash"
-    gemini_fallback_models: str = "gemini-3.1-flash-lite,gemini-3.5-flash-lite"
-    gemini_rate_limit_delay: float = 0.4
-    gemini_max_retries: int = 2
+    gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_fallback_models: str = "gemini-2.5-flash,gemini-3.5-flash,gemini-3.1-flash-lite"
+    gemini_rate_limit_delay: float = 0.0
+    gemini_max_retries: int = 1
     openai_api_key: str = ""
     openai_model: str = "gpt-4o-mini"
     groq_api_key: str = ""
     groq_model: str = "llama-3.3-70b-versatile"
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = "qwen2.5:7b"
-    llm_timeout_seconds: float = 60.0
+    llm_timeout_seconds: float = 20.0
     llm_temperature: float = 0.1
 
     # Embedding & NLI backends
