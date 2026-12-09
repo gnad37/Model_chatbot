@@ -112,6 +112,16 @@ def test_vercel_entrypoint_and_serverless_tmp_paths(monkeypatch, tmp_path: Path)
     assert r_exp.status_code == 200
     assert r_exp.json()["available"] is True
 
+    # Simulated Vercel-rewritten requests (?__vpath=...)
+    assert vclient.get("/api/index.py?__vpath=").status_code == 200
+    r_vh = vclient.get("/api/index.py?__vpath=api/health")
+    assert r_vh.status_code == 200
+    assert r_vh.json()["status"] == "ok"
+    assert vclient.get("/api/index.py?__vpath=static/app.js").status_code == 200
+    r_vs = vclient.get("/api/index.py?__vpath=api/survey/scenarios&randomize=false")
+    assert r_vs.status_code == 200
+    assert len(r_vs.json()) == 5
+
     # Simulate VERCEL=1 with isolated temp directory
     monkeypatch.setenv("VERCEL", "1")
     monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
