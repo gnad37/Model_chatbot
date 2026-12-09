@@ -189,6 +189,8 @@ class CompareRequest(BaseModel):
 
     query: str = Field(..., min_length=5, max_length=1500)
     task_id: str | None = None
+    source_text: str | None = Field(default=None, max_length=80000)
+    source_title: str | None = Field(default=None, max_length=200)
     top_k_baseline: int | None = Field(default=None, ge=1, le=12)
     top_k_proposed: int | None = Field(default=None, ge=1, le=12)
 
@@ -207,6 +209,8 @@ class VerifyRequest(BaseModel):
 
     report_text: str = Field(..., min_length=5)
     candidate_chunk_ids: list[str] = Field(default_factory=list)
+    source_text: str | None = Field(default=None, max_length=80000)
+    source_title: str | None = Field(default=None, max_length=200)
 
 
 class VerifyResponse(BaseModel):

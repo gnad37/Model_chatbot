@@ -13,7 +13,7 @@ from src.config import Settings, get_settings
 from src.ingestion.chunker import chunk_corpus
 from src.ingestion.loader import load_corpus_documents
 from src.retrieval.embeddings import EmbeddingEngine
-from src.schemas import ChunkRecord, DocumentMeta
+from src.schemas import ChunkRecord, DocumentMeta, RawDocument
 
 
 TOKEN_RE = re.compile(r"[A-Za-zÀ-ỹ0-9_.\-%/]+")
@@ -60,16 +60,8 @@ class CorpusIndex:
         self.embeddings: np.ndarray = np.zeros((0, 1), dtype=np.float32)
         self.bm25: BM25Okapi | None = None
 
-    def build_from_corpus(self, save: bool = True) -> None:
-        """Load all corpus files (plus uploaded docs if separate), chunk, fit embeddings + BM25."""
-        raw_docs = load_corpus_documents(self.settings.corpus_dir)
-        upload_dir = getattr(self.settings, "upload_corpus_dir", self.settings.corpus_dir)
-        if upload_dir != self.settings.corpus_dir and upload_dir.exists():
-            seen_ids = {d.doc_id for d in raw_docs}
-            for extra_doc in load_corpus_documents(upload_dir):
-                if extra_doc.doc_id not in seen_ids:
-                    raw_docs.append(extra_doc)
-                    seen_ids.add(extra_doc.doc_id)
+    def _populate_from_raw_documents(self, raw_docs: list[RawDocument]) -> None:
+        """Chunk raw documents in-memory and build dense + BM25 indices without touching disk."""
         self.chunks = chunk_corpus(
             raw_docs,
             target_chars=self.settings.chunk_target_chars,
@@ -100,6 +92,31 @@ class CorpusIndex:
 
         tokenized_corpus = [tokenize_technical(t) for t in texts]
         self.bm25 = BM25Okapi(tokenized_corpus) if tokenized_corpus else None
+
+    @classmethod
+    def from_raw_documents(
+        cls,
+        raw_docs: list[RawDocument],
+        settings: Settings | None = None,
+    ) -> "CorpusIndex":
+        """Build an ephemeral, stateless in-memory index for user-supplied source text."""
+        cfg = settings or get_settings()
+        fast_engine = EmbeddingEngine(backend="tfidf_svd", allow_download=False)
+        obj = cls(settings=cfg, embedding_engine=fast_engine)
+        obj._populate_from_raw_documents(raw_docs)
+        return obj
+
+    def build_from_corpus(self, save: bool = True) -> None:
+        """Load all corpus files (plus uploaded docs if separate), chunk, fit embeddings + BM25."""
+        raw_docs = load_corpus_documents(self.settings.corpus_dir)
+        upload_dir = getattr(self.settings, "upload_corpus_dir", self.settings.corpus_dir)
+        if upload_dir != self.settings.corpus_dir and upload_dir.exists():
+            seen_ids = {d.doc_id for d in raw_docs}
+            for extra_doc in load_corpus_documents(upload_dir):
+                if extra_doc.doc_id not in seen_ids:
+                    raw_docs.append(extra_doc)
+                    seen_ids.add(extra_doc.doc_id)
+        self._populate_from_raw_documents(raw_docs)
 
         if save:
             self.save()

@@ -152,3 +152,92 @@ def test_vercel_entrypoint_and_serverless_tmp_paths(monkeypatch, tmp_path: Path)
     assert up.json()["doc_count"] >= 21
     assert any((tmp_path / "model_knnn" / "uploads").glob("*vercel_test.md"))
     assert not any(v_settings.corpus_dir.glob("*vercel_test.md"))
+
+
+def test_custom_source_text_extract_compare_and_verify(tmp_path: Path):
+    import io
+    import zipfile
+
+    client = _make_isolated_client(tmp_path)
+    base_doc_count = len(client.get("/api/corpus").json()["documents"])
+
+    # 1. Extract text from uploaded .txt
+    r_txt = client.post(
+        "/api/extract-text",
+        files={"file": ("sample_note.txt", "# Hieu nang API\n\nLatency dat 45 ms va CPU 32%.\n".encode("utf-8"), "text/plain")},
+    )
+    assert r_txt.status_code == 200
+    assert "45 ms" in r_txt.json()["text"]
+
+    # 2. Extract text + Markdown table from dynamically built .docx
+    doc_xml = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+        "<w:body>"
+        "<w:p><w:r><w:t>Ket qua thu nghiem PaymentCore</w:t></w:r></w:p>"
+        "<w:tbl>"
+        "<w:tr><w:tc><w:p><w:r><w:t>Cau hinh</w:t></w:r></w:p></w:tc>"
+        "<w:tc><w:p><w:r><w:t>Thong luong</w:t></w:r></w:p></w:tc></w:tr>"
+        "<w:tr><w:tc><w:p><w:r><w:t>Cluster 4 node</w:t></w:r></w:p></w:tc>"
+        "<w:tc><w:p><w:r><w:t>950 req/s</w:t></w:r></w:p></w:tc></w:tr>"
+        "</w:tbl>"
+        "</w:body></w:document>"
+    )
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("word/document.xml", doc_xml.encode("utf-8"))
+    r_docx = client.post(
+        "/api/extract-text",
+        files={
+            "file": (
+                "custom_report.docx",
+                buf.getvalue(),
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            )
+        },
+    )
+    assert r_docx.status_code == 200
+    assert "| Cau hinh | Thong luong |" in r_docx.json()["text"]
+    assert "950 req/s" in r_docx.json()["text"]
+
+    # 3. Generate & verify directly from user-supplied source_text (without mutating global corpus)
+    custom_source = (
+        "# Bao cao PaymentCore\n\n"
+        "## 1. Thong so do luong\n"
+        "He thong dat thong luong 950 req/s va do tre P95 la 145 ms voi ty le loi 0.15%."
+    )
+    r_cmp = client.post(
+        "/api/generate/compare",
+        json={
+            "query": "Tong hop thong luong va do tre P95 cua he thong PaymentCore.",
+            "source_title": "PaymentCore Q3",
+            "source_text": custom_source,
+        },
+    )
+    assert r_cmp.status_code == 200
+    cmp_data = r_cmp.json()
+    assert "USER01_C01" in cmp_data["evidence_map"]
+    assert cmp_data["proposed"]["verification_summary"]["total_claims"] >= 1
+    assert len(client.get("/api/corpus").json()["documents"]) == base_doc_count
+
+    # 4. Verify custom claims against the supplied source_text
+    r_ok = client.post(
+        "/api/verify",
+        json={
+            "report_text": "He thong dat 950 req/s voi do tre P95 la 145 ms [USER01_C01].",
+            "source_text": custom_source,
+        },
+    )
+    assert r_ok.status_code == 200
+    assert r_ok.json()["claims"][0]["status"] == "VERIFIED"
+
+    r_err = client.post(
+        "/api/verify",
+        json={
+            "report_text": "He thong co do tre P95 la 145 s [USER01_C01].",
+            "source_text": custom_source,
+        },
+    )
+    assert r_err.status_code == 200
+    assert r_err.json()["claims"][0]["status"] == "ERROR"
+    assert "G2_Unit_Mismatch" in r_err.json()["claims"][0]["error_codes"]

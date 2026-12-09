@@ -7,12 +7,33 @@ const state = {
   evidenceMap: {},
   lastCompare: null,
   activeView: "proposed",
+  sourceMode: "custom",
   timers: {
     active: null,
     aSeconds: 0,
     bSeconds: 0,
     intervalId: null,
   },
+};
+
+const SAMPLE_USER_DOC = {
+  title: "Báo cáo hiệu năng hệ thống xử lý giao dịch PaymentCore v3.2",
+  query:
+    "Tổng hợp báo cáo hiệu năng hệ thống PaymentCore v3.2 gồm thông lượng, độ trễ P95, tỷ lệ lỗi và khuyến nghị mở rộng.",
+  content: `# Báo cáo hiệu năng hệ thống PaymentCore v3.2
+
+## 1. Bối cảnh kiểm thử tải
+Đợt kiểm thử tải được thực hiện trên cụm 4 node Kubernetes (8 vCPU, 16 GB RAM mỗi node) trong 60 phút với tổng cộng 1800000 giao dịch mô phỏng.
+
+## 2. Bảng kết quả đo lường theo mức tải
+| Kịch bản tải | Thông lượng | Độ trễ P95 | Tỷ lệ lỗi | CPU trung bình |
+| :--- | :--- | :--- | :--- | :--- |
+| Tải cơ sở (Normal) | 420 req/s | 68 ms | 0.02% | 34.5% |
+| Giờ cao điểm (Peak) | 950 req/s | 145 ms | 0.15% | 72.0% |
+| Quá tải giới hạn (Stress) | 1240 req/s | 410 ms | 1.85% | 94.2% |
+
+## 3. Phân tích nút thắt và khuyến nghị
+Ở ngưỡng Peak 950 req/s, hệ thống đáp ứng tốt mục tiêu SLA độ trễ dưới 200 ms. Tuy nhiên khi lên 1240 req/s, kết nối Redis Cluster tăng độ trễ P95 lên 410 ms và tỷ lệ lỗi đạt 1.85%; kiến nghị nâng pool kết nối từ 64 lên 128 kết nối để ổn định dưới 150 ms.`,
 };
 
 const QUICK_DEMOS = [
@@ -264,9 +285,93 @@ async function loadTasks() {
   }
 }
 
+function updateCustomSourceMeta(extraText) {
+  const metaEl = document.getElementById("custom-source-meta");
+  const textEl = document.getElementById("custom-source-text");
+  if (!metaEl || !textEl) return;
+  if (extraText) {
+    metaEl.textContent = extraText;
+    return;
+  }
+  const len = textEl.value.trim().length;
+  metaEl.textContent = len ? `Đã nhập ${len.toLocaleString("vi-VN")} ký tự` : "Chưa nhập nội dung";
+}
+
+function setSourceMode(mode) {
+  state.sourceMode = mode === "corpus" ? "corpus" : "custom";
+  document.querySelectorAll(".source-mode-btn").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.sourceMode === state.sourceMode);
+  });
+  const customPanel = document.getElementById("source-panel-custom");
+  const corpusPanel = document.getElementById("source-panel-corpus");
+  if (customPanel) customPanel.classList.toggle("hidden", state.sourceMode !== "custom");
+  if (corpusPanel) corpusPanel.classList.toggle("hidden", state.sourceMode !== "corpus");
+}
+
+function initSourceInputs() {
+  document.querySelectorAll(".source-mode-btn").forEach((btn) => {
+    btn.addEventListener("click", () => setSourceMode(btn.dataset.sourceMode));
+  });
+
+  const textArea = document.getElementById("custom-source-text");
+  if (textArea) {
+    textArea.addEventListener("input", () => updateCustomSourceMeta());
+  }
+
+  const fileInput = document.getElementById("custom-file-input");
+  if (fileInput) {
+    fileInput.addEventListener("change", async () => {
+      if (!fileInput.files || !fileInput.files.length) return;
+      const file = fileInput.files[0];
+      updateCustomSourceMeta(`⏳ Đang đọc tệp "${file.name}"...`);
+      try {
+        const fd = new FormData();
+        fd.append("file", file);
+        const res = await fetchJson("/api/extract-text", { method: "POST", body: fd });
+        document.getElementById("custom-source-title").value = res.title || "";
+        document.getElementById("custom-source-text").value = res.text || "";
+        updateCustomSourceMeta(
+          `✅ Đã nạp từ "${res.filename}" (${Number(res.char_count || 0).toLocaleString("vi-VN")} ký tự)`
+        );
+        const queryEl = document.getElementById("query-input");
+        if (queryEl && !queryEl.value.trim()) {
+          queryEl.value = `Tổng hợp báo cáo kỹ thuật chi tiết (các thông số chính, bảng số liệu và khuyến nghị) từ tài liệu "${res.title || res.filename}".`;
+        }
+      } catch (err) {
+        updateCustomSourceMeta(`❌ ${err.message}`);
+      } finally {
+        fileInput.value = "";
+      }
+    });
+  }
+
+  const btnSample = document.getElementById("btn-fill-sample-doc");
+  if (btnSample) {
+    btnSample.addEventListener("click", () => {
+      setSourceMode("custom");
+      document.getElementById("custom-source-title").value = SAMPLE_USER_DOC.title;
+      document.getElementById("custom-source-text").value = SAMPLE_USER_DOC.content;
+      document.getElementById("query-input").value = SAMPLE_USER_DOC.query;
+      updateCustomSourceMeta(
+        `✅ Đã nạp tài liệu mẫu thử (${SAMPLE_USER_DOC.content.length.toLocaleString("vi-VN")} ký tự)`
+      );
+    });
+  }
+
+  const btnClear = document.getElementById("btn-clear-source");
+  if (btnClear) {
+    btnClear.addEventListener("click", () => {
+      document.getElementById("custom-source-title").value = "";
+      document.getElementById("custom-source-text").value = "";
+      updateCustomSourceMeta();
+    });
+  }
+}
+
 function initQuickDemos() {
   document.querySelectorAll(".demo-chip").forEach((btn) => {
     btn.addEventListener("click", () => {
+      setSourceMode("corpus");
       const idx = Number(btn.dataset.demoIndex);
       const preset = QUICK_DEMOS[idx];
       if (!preset) return;
@@ -412,7 +517,7 @@ async function highlightEvidence(chunkId) {
   } else {
     const statusLine = document.getElementById("compare-status");
     if (statusLine) {
-      statusLine.textContent = `⚠ Mã [${chunkId}] không tồn tại trong kho tài liệu gốc (dấu hiệu lỗi trích dẫn ảo G5).`;
+      statusLine.textContent = `⚠ Không tìm thấy đoạn nguồn [${chunkId}] trong tài liệu đối chiếu hiện tại (dấu hiệu lỗi trích dẫn ảo G5).`;
     }
   }
 }
@@ -479,26 +584,45 @@ function renderClaims(containerEl, claims) {
 async function runCompare() {
   const query = document.getElementById("query-input").value.trim();
   const taskId = document.getElementById("task-select").value || null;
+  const sourceText = document.getElementById("custom-source-text").value.trim();
+  const sourceTitle = document.getElementById("custom-source-title").value.trim();
   const statusEl = document.getElementById("compare-status");
   const btn = document.getElementById("btn-compare");
 
+  if (state.sourceMode === "custom" && sourceText.length < 20) {
+    statusEl.textContent =
+      "⚠ Ở chế độ 'Tài liệu của bạn', hãy dán tài liệu nguồn (ít nhất 20 ký tự), tải tệp lên, hoặc bấm 'Nạp nhanh 1 tài liệu mẫu'.";
+    return;
+  }
+
   if (query.length < 5) {
-    statusEl.textContent = "⚠ Vui lòng nhập yêu cầu dài hơn hoặc bấm nút 'Thử nhanh 1 chạm'.";
+    statusEl.textContent = "⚠ Vui lòng nhập yêu cầu viết báo cáo ở Bước 2 (tối thiểu 5 ký tự).";
     return;
   }
 
   btn.disabled = true;
   btn.textContent = "⏳ Đang sinh & kiểm chứng...";
-  statusEl.textContent = "Đang truy xuất tài liệu gốc, tạo báo cáo và chạy 4 lớp đối chiếu tự động...";
+  statusEl.textContent =
+    state.sourceMode === "custom"
+      ? "Đang tách đoạn tài liệu của bạn, tạo báo cáo và chạy 4 lớp đối chiếu tự động..."
+      : "Đang truy xuất từ kho 20 tài liệu, tạo báo cáo và chạy 4 lớp đối chiếu tự động...";
 
   try {
+    const payload =
+      state.sourceMode === "custom"
+        ? { query, source_text: sourceText, source_title: sourceTitle || null }
+        : { query, task_id: taskId };
+
     const data = await fetchJson("/api/generate/compare", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ query, task_id: taskId }),
+      body: JSON.stringify(payload),
     });
     state.lastCompare = data;
-    state.evidenceMap = { ...state.evidenceMap, ...(data.evidence_map || {}) };
+    state.evidenceMap =
+      state.sourceMode === "custom"
+        ? data.evidence_map || {}
+        : { ...state.evidenceMap, ...(data.evidence_map || {}) };
 
     // Proposed
     const p = data.proposed;
@@ -526,10 +650,12 @@ async function runCompare() {
 
     // Evidence panel
     document.getElementById("evidence-subtitle").textContent =
-      "Hiển thị các đoạn tài liệu đã truy xuất để đối chiếu báo cáo vừa tạo.";
+      state.sourceMode === "custom"
+        ? "Tài liệu bạn vừa nhập đã được tách thành các đoạn [USER01_Cyy]. Bấm mã trích dẫn để đối chiếu."
+        : "Hiển thị các đoạn tài liệu đã truy xuất để đối chiếu báo cáo vừa tạo.";
     renderEvidencePanel(document.getElementById("evidence-panel"), data.evidence_map);
 
-    statusEl.textContent = `✅ Hoàn tất! Đề xuất đạt ${pct(p.metrics?.overall_score)} (so với AI thường ${pct(b.metrics?.overall_score)}). Bấm vào mã [DOCxx_Cyy] bất kỳ để kiểm tra nguồn.`;
+    statusEl.textContent = `✅ Hoàn tất! Đề xuất đạt ${pct(p.metrics?.overall_score)} (so với AI thường ${pct(b.metrics?.overall_score)}). Bấm vào mã trích dẫn để xem đúng đoạn nguồn.`;
   } catch (err) {
     statusEl.textContent = `❌ Lỗi khi chạy: ${err.message}`;
   } finally {
@@ -538,7 +664,7 @@ async function runCompare() {
   }
 }
 
-async function runSandboxVerify() {
+async function runSandboxVerify(forceCorpus = false) {
   const text = document.getElementById("sandbox-text").value.trim();
   const out = document.getElementById("sandbox-result");
   const btn = document.getElementById("btn-verify-sandbox");
@@ -552,22 +678,34 @@ async function runSandboxVerify() {
   out.innerHTML = "";
 
   try {
+    const citesBuiltInDoc = /\bDOC\d+_C\d+\b/i.test(text);
+    const customSource = document.getElementById("custom-source-text").value.trim();
+    const customTitle = document.getElementById("custom-source-title").value.trim();
+    const useCustom = !forceCorpus && state.sourceMode === "custom" && customSource.length >= 20 && !citesBuiltInDoc;
+
     const candidateIds = Array.from(
-      new Set([...Object.keys(state.evidenceMap), ...extractCitedChunkIds(text)])
+      new Set([...(useCustom ? [] : Object.keys(state.evidenceMap)), ...extractCitedChunkIds(text)])
     );
+    const payload = {
+      report_text: text,
+      candidate_chunk_ids: candidateIds,
+    };
+    if (useCustom) {
+      payload.source_text = customSource;
+      payload.source_title = customTitle || null;
+    }
+
     const res = await fetchJson("/api/verify", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        report_text: text,
-        candidate_chunk_ids: candidateIds,
-      }),
+      body: JSON.stringify(payload),
     });
     if (res.evidence_map) {
-      state.evidenceMap = { ...state.evidenceMap, ...res.evidence_map };
+      state.evidenceMap = useCustom ? res.evidence_map : { ...state.evidenceMap, ...res.evidence_map };
       renderEvidencePanel(document.getElementById("evidence-panel"), state.evidenceMap);
-      document.getElementById("evidence-subtitle").textContent =
-        "Đã cập nhật các đoạn nguồn liên quan đến câu kiểm chứng Sandbox.";
+      document.getElementById("evidence-subtitle").textContent = useCustom
+        ? "Đang đối chiếu câu kiểm chứng với tài liệu bạn vừa nhập."
+        : "Đã cập nhật các đoạn nguồn liên quan đến câu kiểm chứng Sandbox.";
     }
     renderClaims(out, res.claims);
   } catch (err) {
@@ -584,11 +722,11 @@ function initSandbox() {
       const key = btn.dataset.preset;
       if (SANDBOX_PRESETS[key]) {
         document.getElementById("sandbox-text").value = SANDBOX_PRESETS[key];
-        runSandboxVerify();
+        runSandboxVerify(true);
       }
     });
   });
-  document.getElementById("btn-verify-sandbox").addEventListener("click", runSandboxVerify);
+  document.getElementById("btn-verify-sandbox").addEventListener("click", () => runSandboxVerify(false));
 }
 
 // =========================================================================
@@ -1124,6 +1262,7 @@ document.addEventListener("DOMContentLoaded", () => {
   initTabs();
   initViewSwitcher();
   applyViewMode();
+  initSourceInputs();
   initQuickDemos();
   initSandbox();
   initSurvey();

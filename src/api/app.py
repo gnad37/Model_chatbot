@@ -26,12 +26,15 @@ from src.generation.pipelines import (
     ProposedTraceableRAGPipeline,
     build_evidence_map,
 )
+from src.ingestion.loader import extract_text_from_upload
 from src.retrieval.embeddings import EmbeddingEngine
 from src.retrieval.index_store import CorpusIndex
 from src.schemas import (
     CompareRequest,
     CompareResponse,
     EvalTask,
+    RawDocument,
+    RetrievedChunk,
     SurveySubmission,
     VerifyRequest,
     VerifyResponse,
@@ -188,6 +191,48 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "chunk_count": len(st.index.chunks),
         }
 
+    def _build_custom_context(
+        source_text: str,
+        source_title: str | None,
+        state_obj: AppState,
+    ) -> tuple[CorpusIndex, VerificationWorkflow]:
+        cleaned = source_text.strip()
+        if len(cleaned) < 20:
+            raise HTTPException(
+                status_code=400,
+                detail="Vui lòng nhập nội dung tài liệu tối thiểu 20 ký tự để tách đoạn và kiểm chứng.",
+            )
+        raw_doc = RawDocument(
+            doc_id="USER01",
+            title=(source_title or "").strip() or "Tài liệu người dùng nhập",
+            category="Tài liệu người dùng",
+            content=cleaned,
+        )
+        custom_index = CorpusIndex.from_raw_documents([raw_doc], settings=cfg)
+        custom_verifier = VerificationWorkflow(
+            index=custom_index,
+            settings=cfg,
+            nli_checker=state_obj.nli_checker,
+        )
+        return custom_index, custom_verifier
+
+    @app.post("/api/extract-text")
+    async def extract_uploaded_text(file: UploadFile = File(...)) -> dict[str, Any]:
+        raw_name = Path(file.filename or "uploaded_doc.txt").name
+        content = await file.read()
+        if len(content) > 5 * 1024 * 1024:
+            raise HTTPException(status_code=400, detail="Dung lượng tệp vượt quá giới hạn 5 MB.")
+        try:
+            title, text = extract_text_from_upload(raw_name, content)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return {
+            "filename": raw_name,
+            "title": title,
+            "text": text,
+            "char_count": len(text),
+        }
+
     @app.get("/api/tasks")
     def list_eval_tasks() -> list[dict]:
         tasks_file = cfg.benchmark_dir / "eval_tasks.json"
@@ -198,23 +243,45 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/api/generate/compare", response_model=CompareResponse)
     def generate_compare(req: CompareRequest) -> CompareResponse:
         st = get_state()
-        matched_task: EvalTask | None = None
-        tasks_file = cfg.benchmark_dir / "eval_tasks.json"
-        if tasks_file.exists():
-            raw_tasks = json.loads(tasks_file.read_text(encoding="utf-8"))
-            for rt in raw_tasks:
-                if (req.task_id and rt["task_id"] == req.task_id) or rt["query"].strip() == req.query.strip():
-                    matched_task = EvalTask(**rt)
-                    break
+        use_custom = bool(req.source_text and req.source_text.strip())
 
-        b_res = st.baseline_pipe.run(req.query, top_k=req.top_k_baseline)
+        if use_custom:
+            custom_index, custom_verifier = _build_custom_context(
+                req.source_text or "", req.source_title, st
+            )
+            matched_task = None
+            target_index = custom_index
+            top_k_b = req.top_k_baseline or min(len(custom_index.chunks), cfg.baseline_top_k)
+            top_k_p = req.top_k_proposed or min(len(custom_index.chunks), max(cfg.proposed_top_k, 8))
+            b_pipe = BaselineRAGPipeline(
+                index=custom_index, llm_client=st.llm_client, verifier=custom_verifier, settings=cfg
+            )
+            p_pipe = ProposedTraceableRAGPipeline(
+                index=custom_index, llm_client=st.llm_client, verifier=custom_verifier, settings=cfg
+            )
+        else:
+            matched_task = None
+            tasks_file = cfg.benchmark_dir / "eval_tasks.json"
+            if tasks_file.exists():
+                raw_tasks = json.loads(tasks_file.read_text(encoding="utf-8"))
+                for rt in raw_tasks:
+                    if (req.task_id and rt["task_id"] == req.task_id) or rt["query"].strip() == req.query.strip():
+                        matched_task = EvalTask(**rt)
+                        break
+            target_index = st.index
+            top_k_b = req.top_k_baseline
+            top_k_p = req.top_k_proposed
+            b_pipe = st.baseline_pipe
+            p_pipe = st.proposed_pipe
+
+        b_res = b_pipe.run(req.query, top_k=top_k_b)
         b_res.metrics = evaluate_report(b_res, matched_task)
 
-        p_res = st.proposed_pipe.run(req.query, top_k=req.top_k_proposed)
+        p_res = p_pipe.run(req.query, top_k=top_k_p)
         p_res.metrics = evaluate_report(p_res, matched_task)
 
         ev_map = build_evidence_map(
-            st.index,
+            target_index,
             [b_res.retrieved_chunks, p_res.retrieved_chunks],
             [b_res.claims, p_res.claims],
         )
@@ -223,6 +290,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         log_line = {
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "query": req.query,
+            "source_mode": "custom" if use_custom else "corpus",
             "baseline_overall": b_res.metrics.overall_score,
             "proposed_overall": p_res.metrics.overall_score,
             "proposed_faithfulness": p_res.verification_summary.faithfulness_rate,
@@ -240,21 +308,34 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/api/verify", response_model=VerifyResponse)
     def verify_custom_text(req: VerifyRequest) -> VerifyResponse:
         st = get_state()
-        if req.candidate_chunk_ids:
-            from src.schemas import RetrievedChunk
+        use_custom = bool(req.source_text and req.source_text.strip())
+        if use_custom:
+            target_index, target_verifier = _build_custom_context(
+                req.source_text or "", req.source_title, st
+            )
+        else:
+            target_index, target_verifier = st.index, st.verifier
 
-            cand_rc = []
+        cand_rc: list[RetrievedChunk] = []
+        if req.candidate_chunk_ids:
             for rank, cid in enumerate(req.candidate_chunk_ids, start=1):
-                ch = st.index.get_chunk(cid.upper())
+                ch = target_index.get_chunk(cid.upper())
                 if ch is not None:
                     cand_rc.append(RetrievedChunk(chunk=ch, score=1.0, rank=rank))
-        else:
-            cand_rc = st.proposed_pipe.retriever.retrieve(req.report_text, top_k=6)
 
-        claims, summary = st.verifier.verify_report(
+        if not cand_rc:
+            if use_custom:
+                cand_rc = [
+                    RetrievedChunk(chunk=ch, score=1.0, rank=idx + 1)
+                    for idx, ch in enumerate(target_index.chunks[:8])
+                ]
+            else:
+                cand_rc = st.proposed_pipe.retriever.retrieve(req.report_text, top_k=6)
+
+        claims, summary = target_verifier.verify_report(
             req.report_text, retrieved_chunks=cand_rc, allow_uncited_shadow_check=True
         )
-        ev_map = build_evidence_map(st.index, [cand_rc], [claims])
+        ev_map = build_evidence_map(target_index, [cand_rc], [claims])
         return VerifyResponse(claims=claims, verification_summary=summary, evidence_map=ev_map)
 
     @app.get("/api/survey/scenarios")

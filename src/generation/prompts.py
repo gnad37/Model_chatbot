@@ -21,7 +21,7 @@ PROPOSED_SYSTEM_PROMPT = (
     "   ## 3. Phân tích Kỹ thuật và Đối chiếu\n"
     "   ## 4. Kết luận và Khuyến nghị\n"
     "2. MỌI câu chứa thông số, số liệu hoặc nhận định kỹ thuật PHẢI kết thúc bằng đúng mã trích dẫn "
-    "cấp phân đoạn theo định dạng [DOCxx_Cyy] (ví dụ: [DOC01_C02]).\n"
+    "cấp phân đoạn theo đúng thuộc tính id của từng thẻ <source id=\"...\"> (ví dụ: [DOC01_C02] hoặc [USER01_C01]).\n"
     "3. Giữ nguyên tuyệt đối giá trị số và đơn vị đo (ms, s, GB, MB, tok/s, req/s, %, USD, triệu VND) "
     "như trong đoạn nguồn; tuyệt đối không làm tròn tùy tiện hay đổi đơn vị sai.\n"
     "4. Negative Constraint: Nếu ngữ cảnh không chứa thông tin để kết luận, hãy nêu rõ 'Chưa đủ dữ liệu trong nguồn tham chiếu' "
@@ -55,5 +55,5 @@ def build_proposed_prompt(query: str, retrieved_chunks: Sequence[RetrievedChunk]
         f"Yêu cầu báo cáo: {query}\n\n"
         f"Kho bằng chứng truy xuất (chỉ sử dụng thông tin trong các thẻ <source> dưới đây):\n"
         f"{joined}\n\n"
-        f"Hãy lập báo cáo kỹ thuật đúng 4 mục theo quy chuẩn và gắn mã [DOCxx_Cyy] vào cuối mỗi nhận định."
+        f"Hãy lập báo cáo kỹ thuật đúng 4 mục theo quy chuẩn và gắn đúng mã [id] của từng thẻ <source id=\"...\"> vào cuối mỗi nhận định."
     )
