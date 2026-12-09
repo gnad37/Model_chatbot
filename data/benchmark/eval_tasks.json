@@ -1,0 +1,968 @@
+[
+  {
+    "task_id": "TASK_01",
+    "report_type": "Single-Doc Benchmark",
+    "query": "Tổng hợp báo cáo kỹ thuật về hiệu năng các mô hình LLM cho tiếng Việt (Gemini 2.5 Flash, GPT-4o-mini, Llama 3.3 70B, Qwen2.5 7B, Vistral 7B) về độ chính xác VMLU, độ trung thực RAG, tốc độ sinh và chi phí.",
+    "expected_doc_ids": [
+      "DOC01"
+    ],
+    "expected_chunk_ids": [
+      "DOC01_C02"
+    ],
+    "key_facts": [
+      {
+        "fact": "Gemini 2.5 Flash đạt 86.4% VMLU và 91.2% độ trung thực RAG với chi phí $0.15/1M tokens.",
+        "expected_numbers": [
+          "86.4%",
+          "91.2%",
+          "$0.15"
+        ],
+        "source_chunk_id": "DOC01_C02"
+      },
+      {
+        "fact": "Qwen2.5 7B Q4_K_M đạt 76.2% VMLU, 83.4% độ trung thực RAG và tốc độ 38.4 tok/s trên 4.8 GB VRAM.",
+        "expected_numbers": [
+          "76.2%",
+          "83.4%",
+          "38.4 tok/s"
+        ],
+        "source_chunk_id": "DOC01_C02"
+      }
+    ]
+  },
+  {
+    "task_id": "TASK_02",
+    "report_type": "Single-Doc Optimization",
+    "query": "Phân tích ảnh hưởng của lượng tử hóa FP16, INT8, Q4_K_M và Q4_0 khi triển khai mô hình 7B trên GPU 6GB VRAM về bộ nhớ, độ trễ TTFT và tốc độ sinh.",
+    "expected_doc_ids": [
+      "DOC02"
+    ],
+    "expected_chunk_ids": [
+      "DOC02_C02"
+    ],
+    "key_facts": [
+      {
+        "fact": "Q4_K_M chiếm 4.8 GB VRAM, đạt TTFT 215 ms và 38.4 tok/s với suy giảm độ chính xác 1.9%.",
+        "expected_numbers": [
+          "4.8 GB",
+          "215 ms",
+          "38.4 tok/s",
+          "1.9%"
+        ],
+        "source_chunk_id": "DOC02_C02"
+      },
+      {
+        "fact": "FP16 offload CPU chỉ đạt 4.6 tok/s và độ trễ TTFT 1840 ms.",
+        "expected_numbers": [
+          "4.6 tok/s",
+          "1840 ms"
+        ],
+        "source_chunk_id": "DOC02_C02"
+      }
+    ]
+  },
+  {
+    "task_id": "TASK_03",
+    "report_type": "Single-Doc Benchmark",
+    "query": "So sánh các mô hình Embedding đa ngữ (bge-m3, multilingual-e5-small, MiniLM-L12-v2, TF-IDF SVD) về Recall@5, MRR@10, thời gian nhúng và RAM tiêu thụ.",
+    "expected_doc_ids": [
+      "DOC03"
+    ],
+    "expected_chunk_ids": [
+      "DOC03_C02"
+    ],
+    "key_facts": [
+      {
+        "fact": "BAAI/bge-m3 đạt Recall@5 89.4%, MRR@10 0.812, tiêu thụ 2.4 GB RAM và mất 42.5 s.",
+        "expected_numbers": [
+          "89.4%",
+          "0.812",
+          "2.4 GB",
+          "42.5 s"
+        ],
+        "source_chunk_id": "DOC03_C02"
+      },
+      {
+        "fact": "multilingual-e5-small đạt Recall@5 84.1% chỉ với 0.6 GB RAM và 11.2 s.",
+        "expected_numbers": [
+          "84.1%",
+          "0.6 GB",
+          "11.2 s"
+        ],
+        "source_chunk_id": "DOC03_C02"
+      }
+    ]
+  },
+  {
+    "task_id": "TASK_04",
+    "report_type": "Single-Doc Comparison",
+    "query": "Đánh giá hiệu quả cải thiện của Hybrid Search (BM25 + Dense Vector với RRF k=60) so với Dense Vector đơn thuần và BM25 đơn thuần.",
+    "expected_doc_ids": [
+      "DOC04"
+    ],
+    "expected_chunk_ids": [
+      "DOC04_C02"
+    ],
+    "key_facts": [
+      {
+        "fact": "Hybrid BM25 + Dense nâng Context Recall từ 71.8% lên 88.6% với độ trễ 21 ms.",
+        "expected_numbers": [
+          "71.8%",
+          "88.6%",
+          "21 ms"
+        ],
+        "source_chunk_id": "DOC04_C02"
+      },
+      {
+        "fact": "Thêm Cross-Encoder Reranker nâng Context Recall lên 92.1% và Context Precision lên 86.8%.",
+        "expected_numbers": [
+          "92.1%",
+          "86.8%"
+        ],
+        "source_chunk_id": "DOC04_C02"
+      }
+    ]
+  },
+  {
+    "task_id": "TASK_05",
+    "report_type": "Single-Doc Ingestion",
+    "query": "So sánh bốn chiến lược phân đoạn văn bản (Fixed-size, Recursive, Section-aware + Table-preserving, Semantic) về tỷ lệ vỡ bảng và độ chính xác trích số liệu.",
+    "expected_doc_ids": [
+      "DOC05"
+    ],
+    "expected_chunk_ids": [
+      "DOC05_C02"
+    ],
+    "key_facts": [
+      {
+        "fact": "Section-aware + Table-preserving giảm tỷ lệ vỡ bảng xuống 0.0% và đạt 93.8% độ chính xác trích số.",
+        "expected_numbers": [
+          "0.0%",
+          "93.8%"
+        ],
+        "source_chunk_id": "DOC05_C02"
+      },
+      {
+        "fact": "Fixed-size 500 ký tự gây vỡ bảng 42.0% và độ chính xác trích số chỉ đạt 68.5%.",
+        "expected_numbers": [
+          "42.0%",
+          "68.5%"
+        ],
+        "source_chunk_id": "DOC05_C02"
+      }
+    ]
+  },
+  {
+    "task_id": "TASK_06",
+    "report_type": "Single-Doc Infrastructure",
+    "query": "So sánh hiệu năng của FAISS, Qdrant, ChromaDB và PostgreSQL pgvector trên 50.000 chunks về độ trễ P50, P95, QPS và RAM tiêu thụ.",
+    "expected_doc_ids": [
+      "DOC06"
+    ],
+    "expected_chunk_ids": [
+      "DOC06_C02"
+    ],
+    "key_facts": [
+      {
+        "fact": "FAISS FlatIP đạt P95 4.1 ms, 1850 req/s và tiêu thụ 180 MB RAM.",
+        "expected_numbers": [
+          "4.1 ms",
+          "1850 req/s",
+          "180 MB"
+        ],
+        "source_chunk_id": "DOC06_C02"
+      },
+      {
+        "fact": "Qdrant đạt P95 11.2 ms, 940 req/s với 310 MB RAM và hỗ trợ lọc metadata rất tốt.",
+        "expected_numbers": [
+          "11.2 ms",
+          "940 req/s",
+          "310 MB"
+        ],
+        "source_chunk_id": "DOC06_C02"
+      }
+    ]
+  },
+  {
+    "task_id": "TASK_07",
+    "report_type": "Single-Doc Verification",
+    "query": "Trình bày hiệu quả của Quy trình kiểm chứng kết hợp 4 tầng so với chỉ dùng Cosine Similarity, NLI đơn thuần hoặc Regex số liệu.",
+    "expected_doc_ids": [
+      "DOC07"
+    ],
+    "expected_chunk_ids": [
+      "DOC07_C02"
+    ],
+    "key_facts": [
+      {
+        "fact": "Quy trình 4 tầng đạt F1 phát hiện sai số liệu 96.4%, suy diễn quá đà 86.7% và gán sai nguồn 89.2% trong 445 ms.",
+        "expected_numbers": [
+          "96.4%",
+          "86.7%",
+          "89.2%",
+          "445 ms"
+        ],
+        "source_chunk_id": "DOC07_C02"
+      },
+      {
+        "fact": "Chỉ dùng Cosine Similarity chỉ đạt F1 sai số liệu 41.2%.",
+        "expected_numbers": [
+          "41.2%"
+        ],
+        "source_chunk_id": "DOC07_C02"
+      }
+    ]
+  },
+  {
+    "task_id": "TASK_08",
+    "report_type": "Single-Doc Taxonomy",
+    "query": "Tổng hợp bảng phân loại lỗi Error Taxonomy (R1, G1, G2, G3, G4, G5) và tỷ lệ chặn tự động giữa Baseline RAG với Proposed System.",
+    "expected_doc_ids": [
+      "DOC08"
+    ],
+    "expected_chunk_ids": [
+      "DOC08_C02"
+    ],
+    "key_facts": [
+      {
+        "fact": "Lỗi G5 thiếu trích dẫn giảm từ 89.0% ở Baseline xuống 1.4% ở Proposed System.",
+        "expected_numbers": [
+          "89.0%",
+          "1.4%"
+        ],
+        "source_chunk_id": "DOC08_C02"
+      },
+      {
+        "fact": "Lỗi G1 sai số liệu giảm từ 14.8% xuống 2.1% với tỷ lệ cảnh báo tự động 96.4%.",
+        "expected_numbers": [
+          "14.8%",
+          "2.1%",
+          "96.4%"
+        ],
+        "source_chunk_id": "DOC08_C02"
+      }
+    ]
+  },
+  {
+    "task_id": "TASK_09",
+    "report_type": "Single-Doc Inference",
+    "query": "So sánh các Inference Engine gồm TensorRT-LLM, vLLM và Ollama/llama.cpp về thông lượng, độ trễ P95 và mức tiêu thụ VRAM.",
+    "expected_doc_ids": [
+      "DOC09"
+    ],
+    "expected_chunk_ids": [
+      "DOC09_C02"
+    ],
+    "key_facts": [
+      {
+        "fact": "vLLM đạt 980 tok/s và P95 1.82 s ở tải 16 requests trên RTX 4090.",
+        "expected_numbers": [
+          "980 tok/s",
+          "1.82 s"
+        ],
+        "source_chunk_id": "DOC09_C02"
+      },
+      {
+        "fact": "TensorRT-LLM đạt 1240 tok/s và độ trễ P95 1.45 s.",
+        "expected_numbers": [
+          "1240 tok/s",
+          "1.45 s"
+        ],
+        "source_chunk_id": "DOC09_C02"
+      }
+    ]
+  },
+  {
+    "task_id": "TASK_10",
+    "report_type": "Single-Doc Architecture",
+    "query": "Đánh giá kiến trúc API Backend giữa FastAPI, Node.js Fastify và Go Fiber cho hệ thống RAG ở mức 200 kết nối đồng thời.",
+    "expected_doc_ids": [
+      "DOC10"
+    ],
+    "expected_chunk_ids": [
+      "DOC10_C02"
+    ],
+    "key_facts": [
+      {
+        "fact": "FastAPI đạt thông lượng 2450 req/s, độ trễ P99 28.4 ms và tích hợp trực tiếp thư viện AI Python.",
+        "expected_numbers": [
+          "2450 req/s",
+          "28.4 ms"
+        ],
+        "source_chunk_id": "DOC10_C02"
+      },
+      {
+        "fact": "Go Fiber đạt 8950 req/s và P99 6.8 ms nhưng phải gọi gRPC sang Python.",
+        "expected_numbers": [
+          "8950 req/s",
+          "6.8 ms"
+        ],
+        "source_chunk_id": "DOC10_C02"
+      }
+    ]
+  },
+  {
+    "task_id": "TASK_11",
+    "report_type": "Single-Doc Storage",
+    "query": "So sánh PostgreSQL 16, MongoDB 7.0, SQLite WAL và MySQL 8.0 trong lưu vết metadata và nhật ký thực nghiệm 10.000 bản ghi.",
+    "expected_doc_ids": [
+      "DOC11"
+    ],
+    "expected_chunk_ids": [
+      "DOC11_C02"
+    ],
+    "key_facts": [
+      {
+        "fact": "PostgreSQL 16 đạt 3800 writes/s và 8.4 ms truy vấn JSON lồng nhau.",
+        "expected_numbers": [
+          "3800 writes/s",
+          "8.4 ms"
+        ],
+        "source_chunk_id": "DOC11_C02"
+      },
+      {
+        "fact": "SQLite WAL đạt 1950 writes/s và 54.0 ms tổng hợp 10k bản ghi với chi phí vận hành rất thấp.",
+        "expected_numbers": [
+          "1950 writes/s",
+          "54.0 ms"
+        ],
+        "source_chunk_id": "DOC11_C02"
+      }
+    ]
+  },
+  {
+    "task_id": "TASK_12",
+    "report_type": "Single-Doc Optimization",
+    "query": "Phân tích hiệu quả tiết kiệm chi phí và độ trễ của Semantic Cache với Redis ở ngưỡng cosine 0.92 và 0.85.",
+    "expected_doc_ids": [
+      "DOC12"
+    ],
+    "expected_chunk_ids": [
+      "DOC12_C02"
+    ],
+    "key_facts": [
+      {
+        "fact": "Semantic Cache ngưỡng 0.92 đạt 41.8% Cache Hit, giảm độ trễ xuống 855 ms và rủi ro sai ngữ cảnh chỉ 1.2%.",
+        "expected_numbers": [
+          "41.8%",
+          "855 ms",
+          "1.2%"
+        ],
+        "source_chunk_id": "DOC12_C02"
+      },
+      {
+        "fact": "Hạ ngưỡng xuống 0.85 tăng rủi ro lệch ngữ cảnh lên 6.8%.",
+        "expected_numbers": [
+          "6.8%"
+        ],
+        "source_chunk_id": "DOC12_C02"
+      }
+    ]
+  },
+  {
+    "task_id": "TASK_13",
+    "report_type": "Single-Doc TCO",
+    "query": "So sánh tổng chi phí sở hữu 12 tháng (TCO) giữa Cloud API (Gemini 2.5 Flash, GPT-4o), thuê GPU L4 và máy chủ On-Premise RTX 4090.",
+    "expected_doc_ids": [
+      "DOC13"
+    ],
+    "expected_chunk_ids": [
+      "DOC13_C02"
+    ],
+    "key_facts": [
+      {
+        "fact": "Gemini 2.5 Flash tốn 4.2 triệu VND/năm (0.35 triệu/tháng) cho 1.500 báo cáo/tháng.",
+        "expected_numbers": [
+          "4.2 triệu",
+          "0.35 triệu"
+        ],
+        "source_chunk_id": "DOC13_C02"
+      },
+      {
+        "fact": "On-Premise RTX 4090 tốn 97.2 triệu VND trong 12 tháng với kiểm soát bảo mật 100%.",
+        "expected_numbers": [
+          "97.2 triệu",
+          "100%"
+        ],
+        "source_chunk_id": "DOC13_C02"
+      }
+    ]
+  },
+  {
+    "task_id": "TASK_14",
+    "report_type": "Single-Doc Ingestion",
+    "query": "Đánh giá độ chính xác trích xuất bảng PDF kỹ thuật của pypdf, pdfplumber, PyMuPDF và Docling.",
+    "expected_doc_ids": [
+      "DOC14"
+    ],
+    "expected_chunk_ids": [
+      "DOC14_C02"
+    ],
+    "key_facts": [
+      {
+        "fact": "pypdf chỉ đạt 61.4% điểm TEDS và tỷ lệ sai lệch số 19.5%.",
+        "expected_numbers": [
+          "61.4%",
+          "19.5%"
+        ],
+        "source_chunk_id": "DOC14_C02"
+      },
+      {
+        "fact": "Docling đạt 94.6% TEDS và giảm sai lệch số xuống 1.2% với tốc độ 680 ms/trang.",
+        "expected_numbers": [
+          "94.6%",
+          "1.2%",
+          "680 ms"
+        ],
+        "source_chunk_id": "DOC14_C02"
+      }
+    ]
+  },
+  {
+    "task_id": "TASK_15",
+    "report_type": "Single-Doc Retrieval",
+    "query": "Đánh giá tác động của Cross-Encoder Reranker (bge-reranker-v2-m3) tới NDCG@5, Context Precision và độ trễ bổ sung trên CPU vs GPU RTX 3050.",
+    "expected_doc_ids": [
+      "DOC15"
+    ],
+    "expected_chunk_ids": [
+      "DOC15_C02"
+    ],
+    "key_facts": [
+      {
+        "fact": "Bật Reranker nâng Context Precision từ 79.4% lên 88.5% và chỉ tốn thêm 115 ms trên RTX 3050.",
+        "expected_numbers": [
+          "79.4%",
+          "88.5%",
+          "115 ms"
+        ],
+        "source_chunk_id": "DOC15_C02"
+      },
+      {
+        "fact": "Chạy Reranker trên CPU mất thêm 640 ms độ trễ.",
+        "expected_numbers": [
+          "640 ms"
+        ],
+        "source_chunk_id": "DOC15_C02"
+      }
+    ]
+  },
+  {
+    "task_id": "TASK_16",
+    "report_type": "Single-Doc Prompting",
+    "query": "So sánh ba chiến lược Prompt Engineering về Citation Coverage, Citation Precision và tỷ lệ suy diễn ngoại lai.",
+    "expected_doc_ids": [
+      "DOC16"
+    ],
+    "expected_chunk_ids": [
+      "DOC16_C02"
+    ],
+    "key_facts": [
+      {
+        "fact": "Prompt chuẩn 4 mục + Negative Constraint đạt Citation Coverage 98.5%, Citation Precision 91.8% và giảm suy diễn ngoại lai xuống 3.6%.",
+        "expected_numbers": [
+          "98.5%",
+          "91.8%",
+          "3.6%"
+        ],
+        "source_chunk_id": "DOC16_C02"
+      },
+      {
+        "fact": "Prompt RAG cơ bản chỉ đạt Citation Coverage 8.5% và tỷ lệ suy diễn ngoại lai 19.8%.",
+        "expected_numbers": [
+          "8.5%",
+          "19.8%"
+        ],
+        "source_chunk_id": "DOC16_C02"
+      }
+    ]
+  },
+  {
+    "task_id": "TASK_17",
+    "report_type": "Single-Doc Monitoring",
+    "query": "So sánh giải pháp thu thập nhật ký tự động (Logger JSON/CSV nội bộ, Prometheus + Grafana, Langfuse) về overhead độ trễ và dung lượng lưu trữ.",
+    "expected_doc_ids": [
+      "DOC17"
+    ],
+    "expected_chunk_ids": [
+      "DOC17_C02"
+    ],
+    "key_facts": [
+      {
+        "fact": "Logger JSON/CSV nội bộ chỉ gây overhead 1.8 ms và chiếm 48 MB cho 10k lượt chạy.",
+        "expected_numbers": [
+          "1.8 ms",
+          "48 MB"
+        ],
+        "source_chunk_id": "DOC17_C02"
+      },
+      {
+        "fact": "Langfuse self-hosted gây overhead 18.0 ms và cần 165 MB.",
+        "expected_numbers": [
+          "18.0 ms",
+          "165 MB"
+        ],
+        "source_chunk_id": "DOC17_C02"
+      }
+    ]
+  },
+  {
+    "task_id": "TASK_18",
+    "report_type": "Single-Doc Security",
+    "query": "Đánh giá các biện pháp phòng chống Prompt Injection gián tiếp trong kho tài liệu RAG về tỷ lệ chặn và cảnh báo sai.",
+    "expected_doc_ids": [
+      "DOC18"
+    ],
+    "expected_chunk_ids": [
+      "DOC18_C02"
+    ],
+    "key_facts": [
+      {
+        "fact": "Kết hợp XML Sandboxing và kiểm chứng NLI đầu ra chặn được 94.0% Prompt Injection với 3.1% False Positive.",
+        "expected_numbers": [
+          "94.0%",
+          "3.1%"
+        ],
+        "source_chunk_id": "DOC18_C02"
+      },
+      {
+        "fact": "Chỉ dùng bộ lọc từ khóa và XML đạt tỷ lệ chặn 78.5%.",
+        "expected_numbers": [
+          "78.5%"
+        ],
+        "source_chunk_id": "DOC18_C02"
+      }
+    ]
+  },
+  {
+    "task_id": "TASK_19",
+    "report_type": "Single-Doc Human Eval",
+    "query": "Phân tích hiệu quả Human-in-the-Loop của Proposed System so với Baseline RAG qua chỉ số Thời gian xác minh trung bình (MTTV) và tỷ lệ phát hiện lỗi.",
+    "expected_doc_ids": [
+      "DOC19"
+    ],
+    "expected_chunk_ids": [
+      "DOC19_C02"
+    ],
+    "key_facts": [
+      {
+        "fact": "MTTV giảm 59.2% từ 412 giây ở Baseline xuống còn 168 giây ở Proposed System.",
+        "expected_numbers": [
+          "412 giây",
+          "168 giây",
+          "59.2%"
+        ],
+        "source_chunk_id": "DOC19_C02"
+      },
+      {
+        "fact": "Tỷ lệ phát hiện đúng lỗi cài cắm tăng từ 64.5% lên 91.0%.",
+        "expected_numbers": [
+          "64.5%",
+          "91.0%"
+        ],
+        "source_chunk_id": "DOC19_C02"
+      }
+    ]
+  },
+  {
+    "task_id": "TASK_20",
+    "report_type": "Single-Doc Standard",
+    "query": "Trình bày khung đánh giá 3 trụ cột Chất lượng, Độ chính xác và Khả năng truy vết cùng trọng số và ngưỡng nghiệm thu.",
+    "expected_doc_ids": [
+      "DOC20"
+    ],
+    "expected_chunk_ids": [
+      "DOC20_C02"
+    ],
+    "key_facts": [
+      {
+        "fact": "Accuracy chiếm trọng số 40%, ngưỡng tối thiểu 0.80 và ngưỡng xuất sắc >= 0.90.",
+        "expected_numbers": [
+          "40%",
+          "0.80",
+          "0.90"
+        ],
+        "source_chunk_id": "DOC20_C02"
+      },
+      {
+        "fact": "Traceability chiếm trọng số 30% với ngưỡng tối thiểu 0.85.",
+        "expected_numbers": [
+          "30%",
+          "0.85"
+        ],
+        "source_chunk_id": "DOC20_C02"
+      }
+    ]
+  },
+  {
+    "task_id": "TASK_21",
+    "report_type": "Multi-Doc Synthesis",
+    "query": "Đề xuất cấu hình chạy LLM hoàn toàn cục bộ trên laptop GPU RTX 3050 6GB VRAM kết hợp đánh đổi giữa mô hình Qwen2.5 7B Q4_K_M, lượng tử hóa và Ollama engine.",
+    "expected_doc_ids": [
+      "DOC01",
+      "DOC02",
+      "DOC09"
+    ],
+    "expected_chunk_ids": [
+      "DOC02_C02",
+      "DOC01_C02"
+    ],
+    "key_facts": [
+      {
+        "fact": "Q4_K_M dùng 4.8 GB VRAM, TTFT 215 ms, tốc độ 38.4 tok/s và suy giảm độ chính xác 1.9%.",
+        "expected_numbers": [
+          "4.8 GB",
+          "215 ms",
+          "38.4 tok/s"
+        ],
+        "source_chunk_id": "DOC02_C02"
+      },
+      {
+        "fact": "Qwen2.5 7B Q4_K_M đạt 76.2% VMLU và 83.4% độ trung thực RAG.",
+        "expected_numbers": [
+          "76.2%",
+          "83.4%"
+        ],
+        "source_chunk_id": "DOC01_C02"
+      }
+    ]
+  },
+  {
+    "task_id": "TASK_22",
+    "report_type": "Multi-Doc Retrieval Pipeline",
+    "query": "Thiết kế tầng truy xuất tối ưu cho báo cáo kỹ thuật có bảng số liệu dựa trên dữ liệu benchmark Embedding, Hybrid RRF và Cross-Encoder Reranker.",
+    "expected_doc_ids": [
+      "DOC03",
+      "DOC04",
+      "DOC15"
+    ],
+    "expected_chunk_ids": [
+      "DOC03_C02",
+      "DOC04_C02",
+      "DOC15_C02"
+    ],
+    "key_facts": [
+      {
+        "fact": "multilingual-e5-small đạt Recall@5 84.1% chỉ với 0.6 GB RAM.",
+        "expected_numbers": [
+          "84.1%",
+          "0.6 GB"
+        ],
+        "source_chunk_id": "DOC03_C02"
+      },
+      {
+        "fact": "Hybrid RRF nâng Context Recall từ 71.8% lên 88.6% với độ trễ 21 ms.",
+        "expected_numbers": [
+          "88.6%",
+          "21 ms"
+        ],
+        "source_chunk_id": "DOC04_C02"
+      },
+      {
+        "fact": "Reranker nâng Context Precision lên 88.5% với độ trễ 115 ms trên RTX 3050.",
+        "expected_numbers": [
+          "88.5%",
+          "115 ms"
+        ],
+        "source_chunk_id": "DOC15_C02"
+      }
+    ]
+  },
+  {
+    "task_id": "TASK_23",
+    "report_type": "Multi-Doc Ingestion Quality",
+    "query": "Phân tích chuỗi tác động từ chất lượng trích xuất bảng PDF và chiến lược phân đoạn văn bản lên độ chính xác số liệu trong báo cáo đầu ra.",
+    "expected_doc_ids": [
+      "DOC05",
+      "DOC14"
+    ],
+    "expected_chunk_ids": [
+      "DOC14_C02",
+      "DOC05_C02"
+    ],
+    "key_facts": [
+      {
+        "fact": "pypdf chỉ đạt 61.4% TEDS và gây sai lệch số 19.5%.",
+        "expected_numbers": [
+          "61.4%",
+          "19.5%"
+        ],
+        "source_chunk_id": "DOC14_C02"
+      },
+      {
+        "fact": "Section-aware + Table-preserving đạt 0.0% vỡ bảng và 93.8% độ chính xác trích số.",
+        "expected_numbers": [
+          "0.0%",
+          "93.8%"
+        ],
+        "source_chunk_id": "DOC05_C02"
+      }
+    ]
+  },
+  {
+    "task_id": "TASK_24",
+    "report_type": "Multi-Doc Accuracy & Control",
+    "query": "So sánh mức độ giảm ảo giác khi kết hợp Prompt ràng buộc chứng cứ với Quy trình kiểm chứng NLI 4 tầng và ảnh hưởng lên bảng Error Taxonomy.",
+    "expected_doc_ids": [
+      "DOC07",
+      "DOC08",
+      "DOC16"
+    ],
+    "expected_chunk_ids": [
+      "DOC16_C02",
+      "DOC07_C02",
+      "DOC08_C02"
+    ],
+    "key_facts": [
+      {
+        "fact": "Prompt chuẩn giảm suy diễn ngoại lai xuống 3.6% và đạt Citation Coverage 98.5%.",
+        "expected_numbers": [
+          "3.6%",
+          "98.5%"
+        ],
+        "source_chunk_id": "DOC16_C02"
+      },
+      {
+        "fact": "Quy trình 4 tầng đạt F1 sai số liệu 96.4% và F1 gán sai nguồn 89.2%.",
+        "expected_numbers": [
+          "96.4%",
+          "89.2%"
+        ],
+        "source_chunk_id": "DOC07_C02"
+      },
+      {
+        "fact": "Lỗi G5 giảm từ 89.0% xuống 1.4%.",
+        "expected_numbers": [
+          "89.0%",
+          "1.4%"
+        ],
+        "source_chunk_id": "DOC08_C02"
+      }
+    ]
+  },
+  {
+    "task_id": "TASK_25",
+    "report_type": "Multi-Doc Backend & Storage",
+    "query": "Đề xuất ngăn xếp hạ tầng Backend (API Framework, Vector DB, Log DB) cho hệ thống báo cáo kỹ thuật quy mô 50.000 chunks và 200 kết nối đồng thời.",
+    "expected_doc_ids": [
+      "DOC06",
+      "DOC10",
+      "DOC11"
+    ],
+    "expected_chunk_ids": [
+      "DOC10_C02",
+      "DOC06_C02",
+      "DOC11_C02"
+    ],
+    "key_facts": [
+      {
+        "fact": "FastAPI đạt 2450 req/s với độ trễ P99 28.4 ms.",
+        "expected_numbers": [
+          "2450 req/s",
+          "28.4 ms"
+        ],
+        "source_chunk_id": "DOC10_C02"
+      },
+      {
+        "fact": "Qdrant đạt P95 11.2 ms và 940 req/s ở 50k chunks.",
+        "expected_numbers": [
+          "11.2 ms",
+          "940 req/s"
+        ],
+        "source_chunk_id": "DOC06_C02"
+      },
+      {
+        "fact": "PostgreSQL 16 đạt 3800 writes/s và 8.4 ms truy vấn JSONB.",
+        "expected_numbers": [
+          "3800 writes/s",
+          "8.4 ms"
+        ],
+        "source_chunk_id": "DOC11_C02"
+      }
+    ]
+  },
+  {
+    "task_id": "TASK_26",
+    "report_type": "Multi-Doc Cost Optimization",
+    "query": "Phân tích giải pháp tối ưu chi phí vận hành LLM bằng kết hợp chọn mô hình Cloud API, Semantic Cache Redis và phân tích TCO 12 tháng.",
+    "expected_doc_ids": [
+      "DOC01",
+      "DOC12",
+      "DOC13"
+    ],
+    "expected_chunk_ids": [
+      "DOC13_C02",
+      "DOC12_C02"
+    ],
+    "key_facts": [
+      {
+        "fact": "Gemini 2.5 Flash có TCO 12 tháng chỉ 4.2 triệu VND ở mức 1.500 báo cáo/tháng.",
+        "expected_numbers": [
+          "4.2 triệu"
+        ],
+        "source_chunk_id": "DOC13_C02"
+      },
+      {
+        "fact": "Semantic Cache ngưỡng 0.92 tiết kiệm 41.7% chi phí API và giảm độ trễ xuống 855 ms.",
+        "expected_numbers": [
+          "41.7%",
+          "855 ms"
+        ],
+        "source_chunk_id": "DOC12_C02"
+      }
+    ]
+  },
+  {
+    "task_id": "TASK_27",
+    "report_type": "Multi-Doc Evaluation & HCI",
+    "query": "Liên kết hiệu quả kỹ thuật của Verification Workflow với kết quả thực nghiệm Human-in-the-Loop (MTTV, tỷ lệ phát hiện lỗi) và chuẩn nghiệm thu ba trụ cột.",
+    "expected_doc_ids": [
+      "DOC07",
+      "DOC19",
+      "DOC20"
+    ],
+    "expected_chunk_ids": [
+      "DOC19_C02",
+      "DOC20_C02"
+    ],
+    "key_facts": [
+      {
+        "fact": "MTTV giảm 59.2% xuống 168 giây và tỷ lệ phát hiện lỗi tăng lên 91.0%.",
+        "expected_numbers": [
+          "59.2%",
+          "168 giây",
+          "91.0%"
+        ],
+        "source_chunk_id": "DOC19_C02"
+      },
+      {
+        "fact": "Khung đánh giá gán trọng số 40% cho Accuracy và 30% cho Traceability.",
+        "expected_numbers": [
+          "40%",
+          "30%"
+        ],
+        "source_chunk_id": "DOC20_C02"
+      }
+    ]
+  },
+  {
+    "task_id": "TASK_28",
+    "report_type": "Multi-Doc Observability & Security",
+    "query": "Tổng hợp yêu cầu vận hành an toàn và giám sát hệ thống RAG gồm thu thập log tự động và phòng chống Prompt Injection gián tiếp.",
+    "expected_doc_ids": [
+      "DOC17",
+      "DOC18"
+    ],
+    "expected_chunk_ids": [
+      "DOC17_C02",
+      "DOC18_C02"
+    ],
+    "key_facts": [
+      {
+        "fact": "Logger nội bộ thêm 1.8 ms overhead và tốn 48 MB cho 10k lượt.",
+        "expected_numbers": [
+          "1.8 ms",
+          "48 MB"
+        ],
+        "source_chunk_id": "DOC17_C02"
+      },
+      {
+        "fact": "XML Sandboxing + NLI chặn 94.0% Prompt Injection với 3.1% False Positive.",
+        "expected_numbers": [
+          "94.0%",
+          "3.1%"
+        ],
+        "source_chunk_id": "DOC18_C02"
+      }
+    ]
+  },
+  {
+    "task_id": "TASK_29",
+    "report_type": "Multi-Doc Latency Breakdown",
+    "query": "Phân tích ngân sách độ trễ đầu cuối (end-to-end latency) của một lượt sinh báo cáo qua các khâu Retrieval, Reranker, LLM Generation và Verification.",
+    "expected_doc_ids": [
+      "DOC01",
+      "DOC04",
+      "DOC07",
+      "DOC15"
+    ],
+    "expected_chunk_ids": [
+      "DOC04_C02",
+      "DOC15_C02",
+      "DOC01_C02",
+      "DOC07_C02"
+    ],
+    "key_facts": [
+      {
+        "fact": "Truy xuất Hybrid RRF mất 21 ms.",
+        "expected_numbers": [
+          "21 ms"
+        ],
+        "source_chunk_id": "DOC04_C02"
+      },
+      {
+        "fact": "Reranker trên GPU mất 115 ms.",
+        "expected_numbers": [
+          "115 ms"
+        ],
+        "source_chunk_id": "DOC15_C02"
+      },
+      {
+        "fact": "Sinh văn bản bằng Gemini 2.5 Flash mất trung bình 640 ms.",
+        "expected_numbers": [
+          "640 ms"
+        ],
+        "source_chunk_id": "DOC01_C02"
+      },
+      {
+        "fact": "Kiểm chứng 4 tầng mất 445 ms cho 10 nhận định.",
+        "expected_numbers": [
+          "445 ms"
+        ],
+        "source_chunk_id": "DOC07_C02"
+      }
+    ]
+  },
+  {
+    "task_id": "TASK_30",
+    "report_type": "Multi-Doc Full Architecture",
+    "query": "Báo cáo tổng kết kiến trúc đề xuất tối ưu cho đồ án AI-Assisted Technical Reporting: từ phân đoạn giữ bảng, Hybrid RRF, Prompt trích dẫn đến Verification 4 tầng và Error Taxonomy.",
+    "expected_doc_ids": [
+      "DOC04",
+      "DOC05",
+      "DOC07",
+      "DOC08",
+      "DOC20"
+    ],
+    "expected_chunk_ids": [
+      "DOC05_C02",
+      "DOC04_C02",
+      "DOC08_C02"
+    ],
+    "key_facts": [
+      {
+        "fact": "Phân đoạn giữ bảng đạt 0.0% vỡ bảng và 93.8% độ chính xác trích số.",
+        "expected_numbers": [
+          "0.0%",
+          "93.8%"
+        ],
+        "source_chunk_id": "DOC05_C02"
+      },
+      {
+        "fact": "Hybrid RRF đạt 88.6% Context Recall.",
+        "expected_numbers": [
+          "88.6%"
+        ],
+        "source_chunk_id": "DOC04_C02"
+      },
+      {
+        "fact": "Tỷ lệ thiếu trích dẫn G5 giảm từ 89.0% xuống 1.4%.",
+        "expected_numbers": [
+          "89.0%",
+          "1.4%"
+        ],
+        "source_chunk_id": "DOC08_C02"
+      }
+    ]
+  }
+]

@@ -1,0 +1,32 @@
+# Python & Virtualenv
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+
+# Environment variables
+.env
+
+# Generated indices & local caches
+data/index/*.npy
+data/index/*.json
+data/index/*.joblib
+.cache/
+
+# Runtime logs & survey data (keep folder structure)
+outputs/logs/*.json
+outputs/logs/*.csv
+outputs/logs/*.jsonl
+outputs/survey/survey_responses.*
+outputs/survey/demo_*
+outputs/reports/survey_demo_schema_analysis.json
+outputs/charts/chart_4_demo_schema_survey.png
+
+# OS & IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

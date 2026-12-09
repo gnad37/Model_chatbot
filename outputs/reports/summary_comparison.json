@@ -1,0 +1,249 @@
+{
+  "task_count": 10,
+  "llm_mode": "gemini",
+  "embedding_backend": "gemini",
+  "nli_backend": "heuristic",
+  "summary_comparison": [
+    {
+      "metric": "quality_score",
+      "baseline_mean": 0.8375,
+      "baseline_std": 0.1081,
+      "proposed_mean": 0.9943,
+      "proposed_std": 0.005,
+      "delta": 0.1568,
+      "relative_change_pct": 18.73
+    },
+    {
+      "metric": "structure_score",
+      "baseline_mean": 0.6,
+      "baseline_std": 0.2784,
+      "proposed_mean": 1.0,
+      "proposed_std": 0.0,
+      "delta": 0.4,
+      "relative_change_pct": 66.67
+    },
+    {
+      "metric": "completeness_score",
+      "baseline_mean": 0.9675,
+      "baseline_std": 0.065,
+      "proposed_mean": 1.0,
+      "proposed_std": 0.0,
+      "delta": 0.0325,
+      "relative_change_pct": 3.36
+    },
+    {
+      "metric": "clarity_score",
+      "baseline_mean": 0.9605,
+      "baseline_std": 0.0689,
+      "proposed_mean": 0.9716,
+      "proposed_std": 0.0252,
+      "delta": 0.0111,
+      "relative_change_pct": 1.16
+    },
+    {
+      "metric": "accuracy_score",
+      "baseline_mean": 0.7323,
+      "baseline_std": 0.0614,
+      "proposed_mean": 0.8466,
+      "proposed_std": 0.0633,
+      "delta": 0.1143,
+      "relative_change_pct": 15.62
+    },
+    {
+      "metric": "faithfulness",
+      "baseline_mean": 0.5107,
+      "baseline_std": 0.1039,
+      "proposed_mean": 0.7957,
+      "proposed_std": 0.1167,
+      "delta": 0.285,
+      "relative_change_pct": 55.81
+    },
+    {
+      "metric": "numeric_accuracy",
+      "baseline_mean": 0.9098,
+      "baseline_std": 0.0835,
+      "proposed_mean": 0.9542,
+      "proposed_std": 0.0597,
+      "delta": 0.0444,
+      "relative_change_pct": 4.87
+    },
+    {
+      "metric": "context_recall",
+      "baseline_mean": 1.0,
+      "baseline_std": 0.0,
+      "proposed_mean": 1.0,
+      "proposed_std": 0.0,
+      "delta": 0.0,
+      "relative_change_pct": 0.0
+    },
+    {
+      "metric": "context_precision",
+      "baseline_mean": 0.75,
+      "baseline_std": 0.0,
+      "proposed_mean": 0.5,
+      "proposed_std": 0.0,
+      "delta": -0.25,
+      "relative_change_pct": -33.33
+    },
+    {
+      "metric": "traceability_score",
+      "baseline_mean": 0.0,
+      "baseline_std": 0.0,
+      "proposed_mean": 0.829,
+      "proposed_std": 0.1012,
+      "delta": 0.829,
+      "relative_change_pct": 100.0
+    },
+    {
+      "metric": "citation_coverage",
+      "baseline_mean": 0.0,
+      "baseline_std": 0.0,
+      "proposed_mean": 0.9112,
+      "proposed_std": 0.0934,
+      "delta": 0.9112,
+      "relative_change_pct": 100.0
+    },
+    {
+      "metric": "citation_precision",
+      "baseline_mean": 0.0,
+      "baseline_std": 0.0,
+      "proposed_mean": 0.8267,
+      "proposed_std": 0.1184,
+      "delta": 0.8267,
+      "relative_change_pct": 100.0
+    },
+    {
+      "metric": "citation_recall",
+      "baseline_mean": 0.0,
+      "baseline_std": 0.0,
+      "proposed_mean": 0.7358,
+      "proposed_std": 0.1379,
+      "delta": 0.7358,
+      "relative_change_pct": 100.0
+    },
+    {
+      "metric": "overall_score",
+      "baseline_mean": 0.5441,
+      "baseline_std": 0.041,
+      "proposed_mean": 0.8856,
+      "proposed_std": 0.0542,
+      "delta": 0.3415,
+      "relative_change_pct": 62.76
+    },
+    {
+      "metric": "latency_ms",
+      "baseline_mean": 31728.074,
+      "baseline_std": 19528.1592,
+      "proposed_mean": 38775.432,
+      "proposed_std": 23045.1087,
+      "delta": 7047.358,
+      "relative_change_pct": 22.21
+    }
+  ],
+  "error_taxonomy_matrix": [
+    {
+      "error_code": "R1_Missing_Evidence_Chunk",
+      "layer": "Retrieval Failure",
+      "description": "Không truy xuất được đoạn bằng chứng gốc cần thiết",
+      "baseline_count": 0,
+      "baseline_rate_pct": 0.0,
+      "proposed_count": 0,
+      "proposed_rate_pct": 0.0,
+      "delta_pct": 0.0,
+      "proposed_intercept_rate_pct": 0.0
+    },
+    {
+      "error_code": "R2_Low_Relevance_Noise",
+      "layer": "Retrieval Failure",
+      "description": "Nhiễu tài liệu truy xuất cao (Context Precision < 40%)",
+      "baseline_count": 0,
+      "baseline_rate_pct": 0.0,
+      "proposed_count": 0,
+      "proposed_rate_pct": 0.0,
+      "delta_pct": 0.0,
+      "proposed_intercept_rate_pct": 0.0
+    },
+    {
+      "error_code": "G1_Intrinsic_Numeric_Error",
+      "layer": "Generation Failure",
+      "description": "Sai lệch con số hoặc thông số kỹ thuật so với nguồn",
+      "baseline_count": 4,
+      "baseline_rate_pct": 1.84,
+      "proposed_count": 5,
+      "proposed_rate_pct": 3.01,
+      "delta_pct": 1.17,
+      "proposed_intercept_rate_pct": 100.0
+    },
+    {
+      "error_code": "G2_Unit_Mismatch",
+      "layer": "Generation Failure",
+      "description": "Nhầm lẫn đơn vị đo (ms/s, MB/GB, W/kW)",
+      "baseline_count": 0,
+      "baseline_rate_pct": 0.0,
+      "proposed_count": 0,
+      "proposed_rate_pct": 0.0,
+      "delta_pct": 0.0,
+      "proposed_intercept_rate_pct": 100.0
+    },
+    {
+      "error_code": "G3_Extrinsic_Hallucination",
+      "layer": "Generation Failure",
+      "description": "Suy diễn ngoại lai không có bằng chứng trong nguồn",
+      "baseline_count": 17,
+      "baseline_rate_pct": 7.83,
+      "proposed_count": 24,
+      "proposed_rate_pct": 14.46,
+      "delta_pct": 6.63,
+      "proposed_intercept_rate_pct": 100.0
+    },
+    {
+      "error_code": "G4_Misattribution",
+      "layer": "Generation Failure",
+      "description": "Gắn thẻ trích dẫn sang sai đoạn tài liệu",
+      "baseline_count": 0,
+      "baseline_rate_pct": 0.0,
+      "proposed_count": 1,
+      "proposed_rate_pct": 0.6,
+      "delta_pct": 0.6,
+      "proposed_intercept_rate_pct": 100.0
+    },
+    {
+      "error_code": "G5_Broken_Or_Missing_Citation",
+      "layer": "Generation Failure",
+      "description": "Thiếu thẻ trích dẫn hoặc mã nguồn không tồn tại",
+      "baseline_count": 217,
+      "baseline_rate_pct": 100.0,
+      "proposed_count": 16,
+      "proposed_rate_pct": 9.64,
+      "delta_pct": -90.36,
+      "proposed_intercept_rate_pct": 100.0
+    },
+    {
+      "error_code": "I1_Ambiguous_Or_Conflicting_Source",
+      "layer": "Input Noise",
+      "description": "Độ tin cậy ngữ cảnh thấp / nguồn tham chiếu mơ hồ",
+      "baseline_count": 0,
+      "baseline_rate_pct": 0.0,
+      "proposed_count": 0,
+      "proposed_rate_pct": 0.0,
+      "delta_pct": 0.0,
+      "proposed_intercept_rate_pct": 0.0
+    },
+    {
+      "error_code": "I2_Table_Parse_Degradation",
+      "layer": "Input Noise",
+      "description": "Cấu trúc bảng đầu vào có dấu hiệu phân rã cột",
+      "baseline_count": 0,
+      "baseline_rate_pct": 0.0,
+      "proposed_count": 0,
+      "proposed_rate_pct": 0.0,
+      "delta_pct": 0.0,
+      "proposed_intercept_rate_pct": 0.0
+    }
+  ],
+  "charts": [
+    "chart_1_three_pillars.png",
+    "chart_2_citation_and_faithfulness.png",
+    "chart_3_error_taxonomy.png"
+  ]
+}

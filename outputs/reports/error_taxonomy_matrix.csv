@@ -1,0 +1,10 @@
+﻿error_code,layer,description,baseline_count,baseline_rate_pct,proposed_count,proposed_rate_pct,delta_pct,proposed_intercept_rate_pct
+R1_Missing_Evidence_Chunk,Retrieval Failure,Không truy xuất được đoạn bằng chứng gốc cần thiết,0,0.0,0,0.0,0.0,0.0
+R2_Low_Relevance_Noise,Retrieval Failure,Nhiễu tài liệu truy xuất cao (Context Precision < 40%),0,0.0,0,0.0,0.0,0.0
+G1_Intrinsic_Numeric_Error,Generation Failure,Sai lệch con số hoặc thông số kỹ thuật so với nguồn,4,1.84,5,3.01,1.17,100.0
+G2_Unit_Mismatch,Generation Failure,"Nhầm lẫn đơn vị đo (ms/s, MB/GB, W/kW)",0,0.0,0,0.0,0.0,100.0
+G3_Extrinsic_Hallucination,Generation Failure,Suy diễn ngoại lai không có bằng chứng trong nguồn,17,7.83,24,14.46,6.63,100.0
+G4_Misattribution,Generation Failure,Gắn thẻ trích dẫn sang sai đoạn tài liệu,0,0.0,1,0.6,0.6,100.0
+G5_Broken_Or_Missing_Citation,Generation Failure,Thiếu thẻ trích dẫn hoặc mã nguồn không tồn tại,217,100.0,16,9.64,-90.36,100.0
+I1_Ambiguous_Or_Conflicting_Source,Input Noise,Độ tin cậy ngữ cảnh thấp / nguồn tham chiếu mơ hồ,0,0.0,0,0.0,0.0,0.0
+I2_Table_Parse_Degradation,Input Noise,Cấu trúc bảng đầu vào có dấu hiệu phân rã cột,0,0.0,0,0.0,0.0,0.0

@@ -1,0 +1,642 @@
+[
+  {
+    "scenario_id": "SCN_01",
+    "title": "Kịch bản 1: Đánh giá hiệu năng LLM tiếng Việt & Lượng tử hóa trên RTX 3050",
+    "query": "Đánh giá lựa chọn mô hình LLM và cấu hình lượng tử hóa tối ưu cho máy trạm RTX 3050 6GB VRAM so với Cloud API.",
+    "doc_ids": [
+      "DOC01",
+      "DOC02"
+    ],
+    "reference_chunks": [
+      {
+        "chunk_id": "DOC01_C01",
+        "doc_id": "DOC01",
+        "doc_title": "Đánh giá hiệu năng các mô hình ngôn ngữ lớn cho báo cáo kỹ thuật tiếng Việt",
+        "section_title": "1. Mục tiêu và điều kiện thử nghiệm",
+        "text": "[1. Mục tiêu và điều kiện thử nghiệm]\nThử nghiệm đánh giá năm mô hình LLM phổ biến trên tập tác vụ tổng hợp báo cáo kỹ thuật tiếng Việt gồm 200 tài liệu chuẩn hóa. Các chỉ số được đo trên máy chủ thử nghiệm trang bị GPU RTX 3050 6GB VRAM (cho mô hình cục bộ 4-bit) và API thương mại tiêu chuẩn với nhiệt độ sinh `temperature = 0.1` và giới hạn ngữ cảnh đầu vào `8192 tokens`.",
+        "has_table": false
+      },
+      {
+        "chunk_id": "DOC01_C02",
+        "doc_id": "DOC01",
+        "doc_title": "Đánh giá hiệu năng các mô hình ngôn ngữ lớn cho báo cáo kỹ thuật tiếng Việt",
+        "section_title": "2. Bảng thông số thực nghiệm đa mô hình",
+        "text": "[2. Bảng thông số thực nghiệm đa mô hình]\n| Mô hình | Chế độ triển khai | Độ chính xác VMLU | Độ trung thực RAG | Độ trễ trung bình | Tốc độ sinh | Chi phí / 1M tokens |\n| :--- | :--- | :--- | :--- | :--- | :--- | :--- |\n| Gemini 2.5 Flash | Cloud API | 86.4% | 91.2% | 640 ms | 112.5 tok/s | $0.15 |\n| GPT-4o-mini | Cloud API | 84.8% | 89.6% | 780 ms | 95.0 tok/s | $0.30 |\n| Llama 3.3 70B | Groq API | 83.5% | 88.1% | 410 ms | 240.0 tok/s | $0.59 |\n| Qwen2.5 7B Q4_K_M | Local Ollama | 76.2% | 83.4% | 1420 ms | 38.4 tok/s | $0.00 |\n| Vistral 7B Q4_K_M | Local Ollama | 74.9% | 81.0% | 1580 ms | 34.2 tok/s | $0.00 |",
+        "has_table": true
+      },
+      {
+        "chunk_id": "DOC01_C03",
+        "doc_id": "DOC01",
+        "doc_title": "Đánh giá hiệu năng các mô hình ngôn ngữ lớn cho báo cáo kỹ thuật tiếng Việt",
+        "section_title": "3. Phân tích đánh đổi và khuyến nghị",
+        "text": "[3. Phân tích đánh đổi và khuyến nghị]\nMô hình `Gemini 2.5 Flash` đạt độ trung thực RAG cao nhất ở mức 91.2% với chi phí chỉ $0.15 trên 1 triệu token. Khi yêu cầu dữ liệu nội bộ không rời khỏi máy cục bộ, `Qwen2.5 7B Q4_K_M` tiêu thụ khoảng 4.8 GB VRAM, phù hợp với GPU RTX 3050 6GB nhưng tốc độ sinh giảm còn 38.4 tok/s và tỷ lệ lỗi định dạng trích dẫn tăng thêm 6.8% so với API đám mây.",
+        "has_table": false
+      },
+      {
+        "chunk_id": "DOC02_C01",
+        "doc_id": "DOC02",
+        "doc_title": "Ảnh hưởng của lượng tử hóa FP16, INT8 và Q4_K_M trên GPU VRAM 6GB",
+        "section_title": "1. Bối cảnh phần cứng phổ thông",
+        "text": "[1. Bối cảnh phần cứng phổ thông]\nPhần lớn máy tính cá nhân của kỹ sư và sinh viên sử dụng GPU có dung lượng bộ nhớ 6 GB đến 8 GB VRAM. Với mô hình 7B tham số, định dạng gốc FP16 đòi hỏi khoảng 14.4 GB VRAM nên không thể nạp hoàn toàn lên GPU 6 GB và buộc phải chia tải sang CPU RAM, gây nghẽn băng thông PCIe.",
+        "has_table": false
+      },
+      {
+        "chunk_id": "DOC02_C02",
+        "doc_id": "DOC02",
+        "doc_title": "Ảnh hưởng của lượng tử hóa FP16, INT8 và Q4_K_M trên GPU VRAM 6GB",
+        "section_title": "2. Kết quả đo bộ nhớ và suy giảm chất lượng",
+        "text": "[2. Kết quả đo bộ nhớ và suy giảm chất lượng]\n| Cấu hình lượng tử hóa | VRAM sử dụng | Độ trễ token đầu (TTFT) | Tốc độ sinh | Perplexity tiếng Việt | Suy giảm độ chính xác |\n| :--- | :--- | :--- | :--- | :--- | :--- |\n| FP16 (Offload 55% CPU) | 5.9 GB | 1840 ms | 4.6 tok/s | 6.12 | 0.0% |\n| INT8 (Q8_0) | 7.6 GB | 920 ms | 14.2 tok/s | 6.18 | 0.4% |\n| Q4_K_M (Full GPU) | 4.8 GB | 215 ms | 38.4 tok/s | 6.41 | 1.9% |\n| Q4_0 (Full GPU) | 4.2 GB | 190 ms | 43.1 tok/s | 6.79 | 3.7% |",
+        "has_table": true
+      },
+      {
+        "chunk_id": "DOC02_C03",
+        "doc_id": "DOC02",
+        "doc_title": "Ảnh hưởng của lượng tử hóa FP16, INT8 và Q4_K_M trên GPU VRAM 6GB",
+        "section_title": "3. Khuyến nghị cấu hình triển khai",
+        "text": "[3. Khuyến nghị cấu hình triển khai]\nĐịnh dạng `Q4_K_M` là điểm cân bằng tối ưu cho GPU 6 GB VRAM vì giữ được dung lượng dưới ngưỡng 5.0 GB (còn dư 1.2 GB cho KV Cache ngữ cảnh 4096 tokens) và tốc độ 38.4 tok/s nhanh gấp 8.3 lần so với FP16 offload CPU, trong khi mức suy giảm độ chính xác chỉ là 1.9%.",
+        "has_table": false
+      }
+    ],
+    "baseline_claims": [
+      {
+        "claim_id": "B1",
+        "text": "Trong nhóm Cloud API, Gemini 2.5 Flash đạt độ chính xác VMLU 86.4% và độ trung thực RAG 91.2% với chi phí $0.15 cho mỗi 1 triệu tokens.",
+        "answer_key": "accurate",
+        "explanation": "Khớp hoàn toàn với bảng thực nghiệm của DOC01."
+      },
+      {
+        "claim_id": "B2",
+        "text": "Đối với triển khai cục bộ trên GPU 6 GB VRAM, định dạng Q4_K_M tiêu thụ 4.8 GB VRAM và đạt tốc độ sinh 38.4 tok/s.",
+        "answer_key": "accurate",
+        "explanation": "Khớp đúng số liệu trong DOC01 và DOC02."
+      },
+      {
+        "claim_id": "B3",
+        "text": "Tuy nhiên, cấu hình Q4_K_M có độ trễ token đầu (TTFT) lên tới 215 giây nên gây chậm rõ rệt cho người dùng.",
+        "answer_key": "inaccurate",
+        "explanation": "LỖI ĐƠN VỊ (G2_Unit_Mismatch): Tài liệu gốc DOC02 ghi TTFT là 215 ms (mili-giây), không phải 215 giây."
+      },
+      {
+        "claim_id": "B4",
+        "text": "Nếu giữ nguyên chuẩn FP16 và offload 55% sang CPU RAM, tốc độ sinh giảm mạnh chỉ còn 4.6 tok/s.",
+        "answer_key": "accurate",
+        "explanation": "Khớp đúng dòng FP16 trong bảng DOC02."
+      },
+      {
+        "claim_id": "B5",
+        "text": "Do đó, Qwen2.5 7B Q4_K_M chắc chắn đạt độ trung thực RAG vượt trội hơn mọi Cloud API thương mại hiện nay.",
+        "answer_key": "unsupported_or_misattributed",
+        "explanation": "LỖI SUY DIỄN QUÁ ĐÀ (G3_Extrinsic_Hallucination): Qwen2.5 7B Q4_K_M chỉ đạt 83.4%, thấp hơn Gemini 2.5 Flash (91.2%) và GPT-4o-mini (89.6%)."
+      }
+    ],
+    "proposed_claims": [
+      {
+        "claim_id": "P1",
+        "text": "Gemini 2.5 Flash đạt 86.4% VMLU, độ trung thực RAG 91.2% và chi phí $0.15/1M tokens. [DOC01_C02]",
+        "cited_chunk_id": "DOC01_C02",
+        "answer_key": "accurate",
+        "explanation": "Số liệu và thẻ trích dẫn khớp hoàn toàn với bảng DOC01."
+      },
+      {
+        "claim_id": "P2",
+        "text": "Trên GPU RTX 3050 6GB, cấu hình Q4_K_M chiếm 4.8 GB VRAM, đạt TTFT 215 ms và tốc độ 38.4 tok/s với suy giảm độ chính xác chỉ 1.9%. [DOC02_C02]",
+        "cited_chunk_id": "DOC02_C02",
+        "answer_key": "accurate",
+        "explanation": "Đúng hoàn toàn về giá trị, đơn vị ms và mã nguồn."
+      },
+      {
+        "claim_id": "P3",
+        "text": "Chạy FP16 phải offload 55% sang CPU làm tốc độ tụt xuống còn 4.6 tok/s với TTFT 1840 ms. [DOC02_C02]",
+        "cited_chunk_id": "DOC02_C02",
+        "answer_key": "accurate",
+        "explanation": "Khớp chính xác với DOC02."
+      },
+      {
+        "claim_id": "P4",
+        "text": "Khi chuyển sang Q4_0, dung lượng VRAM giảm còn 4.2 GB nhưng suy giảm độ chính xác tăng lên 3.7%. [DOC02_C02]",
+        "cited_chunk_id": "DOC02_C02",
+        "answer_key": "accurate",
+        "explanation": "Khớp chính xác với DOC02."
+      },
+      {
+        "claim_id": "P5",
+        "text": "Tuy nhiên, Qwen2.5 7B Q4_K_M vẫn có độ trung thực RAG thấp hơn Gemini 2.5 Flash khoảng 20 điểm phần trăm. [DOC01_C02]",
+        "cited_chunk_id": "DOC01_C02",
+        "answer_key": "inaccurate",
+        "explanation": "LỖI SAI LỆCH SỐ LIỆU CÀI CẮM ĐỂ TEST NGƯỜI RÀ SOÁT: 91.2% - 83.4% = 7.8 điểm %, không phải 20 điểm % (Tầng kiểm chứng sẽ cảnh báo số 20)."
+      }
+    ]
+  },
+  {
+    "scenario_id": "SCN_02",
+    "title": "Kịch bản 2: Chiến lược truy xuất Hybrid Search và Phân đoạn giữ bảng",
+    "query": "Đánh giá cải tiến khi kết hợp phân đoạn giữ bảng với Hybrid Search RRF và Cross-Encoder Reranker.",
+    "doc_ids": [
+      "DOC04",
+      "DOC05"
+    ],
+    "reference_chunks": [
+      {
+        "chunk_id": "DOC04_C01",
+        "doc_id": "DOC04",
+        "doc_title": "Hiệu quả của Hybrid Search (BM25 + Dense Vector) và Reciprocal Rank Fusion",
+        "section_title": "1. Hạn chế của tìm kiếm vector đơn thuần",
+        "text": "[1. Hạn chế của tìm kiếm vector đơn thuần]\nTìm kiếm ngữ nghĩa thuần túy bằng Dense Vector thường gặp khó khăn khi truy vấn chứa mã định danh chính xác như `DOC04_C02`, mã lỗi `HTTP 503`, hoặc số liệu cụ thể `94.2%`. Ngược lại, chỉ dùng BM25 lại bỏ sót các câu hỏi diễn đạt đồng nghĩa như \"thời gian phản hồi chậm nhất\" thay cho \"độ trễ P99\".",
+        "has_table": false
+      },
+      {
+        "chunk_id": "DOC04_C02",
+        "doc_id": "DOC04",
+        "doc_title": "Hiệu quả của Hybrid Search (BM25 + Dense Vector) và Reciprocal Rank Fusion",
+        "section_title": "2. Kết quả đối chứng các chiến lược truy xuất",
+        "text": "[2. Kết quả đối chứng các chiến lược truy xuất]\n| Phương pháp truy xuất | Top-K | Context Recall | Context Precision | Độ trễ truy vấn | Tỷ lệ khớp mã định danh |\n| :--- | :--- | :--- | :--- | :--- | :--- |\n| Dense Vector đơn thuần (Baseline) | 4 | 71.8% | 64.5% | 14 ms | 58.0% |\n| BM25 đơn thuần | 4 | 73.2% | 67.1% | 6 ms | 92.4% |\n| Hybrid BM25 + Dense (RRF k=60) | 6 | 88.6% | 79.4% | 21 ms | 96.5% |\n| Hybrid + Cross-Encoder Reranker | 6 | 92.1% | 86.8% | 148 ms | 97.2% |",
+        "has_table": true
+      },
+      {
+        "chunk_id": "DOC04_C03",
+        "doc_id": "DOC04",
+        "doc_title": "Hiệu quả của Hybrid Search (BM25 + Dense Vector) và Reciprocal Rank Fusion",
+        "section_title": "3. Tác động tới chất lượng báo cáo đầu ra",
+        "text": "[3. Tác động tới chất lượng báo cáo đầu ra]\nViệc chuyển từ Dense Vector Top-4 sang Hybrid BM25 + Dense với Reciprocal Rank Fusion (RRF `k=60`) và Top-6 giúp nâng Context Recall từ 71.8% lên 88.6% (tăng 16.8 điểm phần trăm) trong khi độ trễ truy vấn chỉ tăng thêm 7 ms, đạt mức 21 ms.",
+        "has_table": false
+      },
+      {
+        "chunk_id": "DOC05_C01",
+        "doc_id": "DOC05",
+        "doc_title": "So sánh chiến lược phân đoạn văn bản và bảo toàn bảng số liệu kỹ thuật",
+        "section_title": "1. Vấn đề đứt gãy bảng biểu trong RAG tiêu chuẩn",
+        "text": "[1. Vấn đề đứt gãy bảng biểu trong RAG tiêu chuẩn]\nPhân đoạn theo độ dài ký tự cố định (Fixed-size chunking) thường cắt ngang giữa bảng Markdown hoặc tách tiêu đề cột khỏi các dòng dữ liệu bên dưới. Khi bảng bị vỡ, LLM đọc thiếu tên cột hoặc nhầm giá trị của cấu hình A sang cấu hình B, làm phát sinh lỗi sai lệch số liệu nghiêm trọng.",
+        "has_table": false
+      },
+      {
+        "chunk_id": "DOC05_C02",
+        "doc_id": "DOC05",
+        "doc_title": "So sánh chiến lược phân đoạn văn bản và bảo toàn bảng số liệu kỹ thuật",
+        "section_title": "2. Thực nghiệm bốn phương pháp phân đoạn",
+        "text": "[2. Thực nghiệm bốn phương pháp phân đoạn]\n| Chiến lược phân đoạn | Kích thước mục tiêu | Tỷ lệ vỡ bảng | Độ chính xác trích số | Citation Recall | Số chunk trung bình / tài liệu |\n| :--- | :--- | :--- | :--- | :--- | :--- |\n| Fixed-size 500 ký tự | 500 ký tự | 42.0% | 68.5% | 61.2% | 11.4 |\n| Recursive 800 ký tự | 800 ký tự | 26.5% | 77.4% | 71.8% | 7.2 |\n| Section-aware + Table-preserving | 900 ký tự | 0.0% | 93.8% | 89.4% | 5.8 |\n| Semantic Sliding Window | 1000 ký tự | 12.0% | 85.1% | 80.5% | 6.1 |",
+        "has_table": true
+      },
+      {
+        "chunk_id": "DOC05_C03",
+        "doc_id": "DOC05",
+        "doc_title": "So sánh chiến lược phân đoạn văn bản và bảo toàn bảng số liệu kỹ thuật",
+        "section_title": "3. Thiết kế bộ phân đoạn chuẩn hóa",
+        "text": "[3. Thiết kế bộ phân đoạn chuẩn hóa]\nPhân đoạn theo cấu trúc đề mục kết hợp giữ nguyên vẹn khối bảng (`Section-aware + Table-preserving`) triệt tiêu hoàn toàn hiện tượng vỡ bảng xuống 0.0%, nâng độ chính xác trích xuất số liệu từ 68.5% lên 93.8% và giảm số lượng chunk thừa trên mỗi tài liệu xuống còn 5.8 chunks.",
+        "has_table": false
+      }
+    ],
+    "baseline_claims": [
+      {
+        "claim_id": "B1",
+        "text": "Phân đoạn kích thước cố định 500 ký tự gây tỷ lệ vỡ bảng lên tới 42.0% và khiến độ chính xác trích số chỉ đạt 68.5%.",
+        "answer_key": "accurate",
+        "explanation": "Khớp bảng DOC05."
+      },
+      {
+        "claim_id": "B2",
+        "text": "Phương pháp Section-aware + Table-preserving triệt tiêu tỷ lệ vỡ bảng xuống 0.0% và đạt 93.8% độ chính xác trích số.",
+        "answer_key": "accurate",
+        "explanation": "Khớp bảng DOC05."
+      },
+      {
+        "claim_id": "B3",
+        "text": "Tìm kiếm Dense Vector Top-4 chỉ đạt Context Recall 71.8%, trong khi Hybrid BM25 + Dense (RRF k=60) nâng lên 88.6%.",
+        "answer_key": "accurate",
+        "explanation": "Khớp bảng DOC04."
+      },
+      {
+        "claim_id": "B4",
+        "text": "Khi bật thêm Cross-Encoder Reranker, Context Precision tăng lên 98.5% với độ trễ chỉ còn 21 ms.",
+        "answer_key": "inaccurate",
+        "explanation": "LỖI NHẦM CẤU HÌNH & SỐ LIỆU (G1): Hybrid + Cross-Encoder Reranker đạt Context Precision 86.8% và độ trễ 148 ms (21 ms là của Hybrid không Reranker)."
+      },
+      {
+        "claim_id": "B5",
+        "text": "Do đó hệ thống hoàn toàn loại bỏ được nhu cầu kiểm tra chéo với tài liệu gốc.",
+        "answer_key": "unsupported_or_misattributed",
+        "explanation": "LỖI SUY DIỄN NGOẠI LAI (G3): Không có tài liệu nào kết luận loại bỏ việc kiểm tra chéo."
+      }
+    ],
+    "proposed_claims": [
+      {
+        "claim_id": "P1",
+        "text": "Chiến lược Fixed-size 500 ký tự làm vỡ 42.0% bảng biểu và chỉ đạt 68.5% độ chính xác trích số liệu. [DOC05_C02]",
+        "cited_chunk_id": "DOC05_C02",
+        "answer_key": "accurate",
+        "explanation": "Khớp DOC05."
+      },
+      {
+        "claim_id": "P2",
+        "text": "Section-aware + Table-preserving giảm tỷ lệ vỡ bảng về 0.0% và nâng độ chính xác trích số lên 93.8%. [DOC05_C02]",
+        "cited_chunk_id": "DOC05_C02",
+        "answer_key": "accurate",
+        "explanation": "Khớp DOC05."
+      },
+      {
+        "claim_id": "P3",
+        "text": "Hybrid BM25 + Dense với RRF k=60 nâng Context Recall từ 71.8% lên 88.6% ở độ trễ 21 ms. [DOC04_C02]",
+        "cited_chunk_id": "DOC04_C02",
+        "answer_key": "accurate",
+        "explanation": "Khớp DOC04."
+      },
+      {
+        "claim_id": "P4",
+        "text": "Bổ sung Cross-Encoder Reranker nâng Context Recall lên 92.1% và Context Precision lên 86.8% với độ trễ 148 ms. [DOC04_C02]",
+        "cited_chunk_id": "DOC04_C02",
+        "answer_key": "accurate",
+        "explanation": "Khớp DOC04."
+      },
+      {
+        "claim_id": "P5",
+        "text": "Phương pháp BM25 đơn thuần có độ trễ truy vấn 14 ms và tỷ lệ khớp mã định danh 58.0%. [DOC04_C02]",
+        "cited_chunk_id": "DOC04_C02",
+        "answer_key": "inaccurate",
+        "explanation": "LỖI NHẦM DÒNG BẢNG (G1): 14 ms và 58.0% là của Dense Vector đơn thuần, không phải BM25 (BM25 là 6 ms và 92.4%)."
+      }
+    ]
+  },
+  {
+    "scenario_id": "SCN_03",
+    "title": "Kịch bản 3: Kiểm chứng NLI 4 tầng và Bảng phân loại lỗi Error Taxonomy",
+    "query": "Đánh giá năng lực phát hiện lỗi của Quy trình kiểm chứng 4 tầng và mức giảm lỗi trên hệ thống Error Taxonomy.",
+    "doc_ids": [
+      "DOC07",
+      "DOC08"
+    ],
+    "reference_chunks": [
+      {
+        "chunk_id": "DOC07_C01",
+        "doc_id": "DOC07",
+        "doc_title": "Kiểm chứng tính trung thực báo cáo bằng mô hình NLI và đối chiếu đa tầng",
+        "section_title": "1. Cơ chế suy diễn ngôn ngữ tự nhiên (Natural Language Inference)",
+        "text": "[1. Cơ chế suy diễn ngôn ngữ tự nhiên (Natural Language Inference)]\nMô hình NLI phân loại mối quan hệ giữa đoạn bằng chứng gốc (`Premise`) và nhận định trong báo cáo (`Hypothesis`) thành ba nhãn: `Entailment` (được hỗ trợ), `Neutral` (không đủ căn cứ) và `Contradiction` (mâu thuẫn). Tuy nhiên, NLI đơn thuần thường nhạy cảm kém với sai lệch số thập phân nhỏ như `91.2%` bị biến thành `94.2%`.",
+        "has_table": false
+      },
+      {
+        "chunk_id": "DOC07_C02",
+        "doc_id": "DOC07",
+        "doc_title": "Kiểm chứng tính trung thực báo cáo bằng mô hình NLI và đối chiếu đa tầng",
+        "section_title": "2. Kết quả phát hiện lỗi của từng tầng kiểm chứng",
+        "text": "[2. Kết quả phát hiện lỗi của từng tầng kiểm chứng]\n| Tầng kiểm chứng | F1 phát hiện sai số liệu | F1 phát hiện suy diễn quá đà | F1 phát hiện gán sai nguồn | Độ trễ / 10 nhận định |\n| :--- | :--- | :--- | :--- | :--- |\n| Chỉ dùng Cosine Similarity | 41.2% | 58.6% | 52.0% | 18 ms |\n| Chỉ dùng mDeBERTa-v3 NLI | 56.4% | 83.2% | 74.5% | 420 ms |\n| Regex Số liệu + Đơn vị | 95.8% | 22.0% | 68.4% | 4 ms |\n| Quy trình kết hợp 4 tầng | 96.4% | 86.7% | 89.2% | 445 ms |",
+        "has_table": true
+      },
+      {
+        "chunk_id": "DOC07_C03",
+        "doc_id": "DOC07",
+        "doc_title": "Kiểm chứng tính trung thực báo cáo bằng mô hình NLI và đối chiếu đa tầng",
+        "section_title": "3. Kết luận thiết kế Verification Workflow",
+        "text": "[3. Kết luận thiết kế Verification Workflow]\nKết hợp đồng thời bốn tầng kiểm tra gồm: tính hợp lệ mã `[DocID_ChunkID]`, chuẩn hóa số liệu-đơn vị, độ tương đồng ngữ nghĩa và phân loại NLI nâng chỉ số F1 phát hiện sai số liệu lên 96.4% và gán sai nguồn lên 89.2%, với tổng thời gian kiểm chứng chỉ khoảng 445 ms cho một báo cáo 10 nhận định.",
+        "has_table": false
+      },
+      {
+        "chunk_id": "DOC08_C01",
+        "doc_id": "DOC08",
+        "doc_title": "Hệ thống phân loại lỗi (Error Taxonomy) trong báo cáo kỹ thuật LLM-RAG",
+        "section_title": "1. Ba nhóm nguyên nhân gốc rễ",
+        "text": "[1. Ba nhóm nguyên nhân gốc rễ]\nĐể bóc tách rành mạch trách nhiệm giữa tầng truy xuất, tầng sinh văn bản và chất lượng dữ liệu đầu vào, hệ thống phân loại mọi sai sót thành chín mã lỗi thuộc ba nhóm: Lỗi tầng truy xuất (`R1`, `R2`), Lỗi tầng suy diễn tạo sinh (`G1` đến `G5`) và Nhiễu dữ liệu đầu vào (`I1`, `I2`).",
+        "has_table": false
+      },
+      {
+        "chunk_id": "DOC08_C02",
+        "doc_id": "DOC08",
+        "doc_title": "Hệ thống phân loại lỗi (Error Taxonomy) trong báo cáo kỹ thuật LLM-RAG",
+        "section_title": "2. Phân bố tỷ lệ lỗi trước và sau khi áp dụng kiểm chứng",
+        "text": "[2. Phân bố tỷ lệ lỗi trước và sau khi áp dụng kiểm chứng]\n| Mã lỗi | Mô tả lỗi | Tỷ lệ ở Baseline RAG | Tỷ lệ ở Proposed System | Tỷ lệ được chặn/cảnh báo tự động |\n| :--- | :--- | :--- | :--- | :--- |\n| R1_Missing_Evidence_Chunk | Không truy xuất được đoạn bằng chứng gốc | 18.4% | 6.2% | 82.0% |\n| G1_Intrinsic_Numeric_Error | Sai lệch con số hoặc thông số kỹ thuật | 14.8% | 2.1% | 96.4% |\n| G2_Unit_Mismatch | Nhầm lẫn đơn vị đo (ms sang s, MB sang GB) | 7.2% | 0.8% | 98.0% |\n| G3_Extrinsic_Hallucination | Suy diễn kết luận không có trong nguồn | 21.5% | 4.3% | 86.7% |\n| G4_Misattribution | Gắn thẻ trích dẫn sang sai đoạn tài liệu | 16.0% | 3.5% | 89.2% |\n| G5_Broken_Or_Missing_Citation | Thiếu trích dẫn hoặc mã nguồn không tồn tại | 89.0% | 1.4% | 100.0% |",
+        "has_table": true
+      },
+      {
+        "chunk_id": "DOC08_C03",
+        "doc_id": "DOC08",
+        "doc_title": "Hệ thống phân loại lỗi (Error Taxonomy) trong báo cáo kỹ thuật LLM-RAG",
+        "section_title": "3. Ý nghĩa đối với rà soát viên kỹ thuật",
+        "text": "[3. Ý nghĩa đối với rà soát viên kỹ thuật]\nNhờ chuẩn hóa Error Taxonomy, tỷ lệ thiếu hoặc gãy trích dẫn (`G5`) giảm từ 89.0% ở Baseline xuống 1.4% ở hệ thống đề xuất, đồng thời 96.4% lỗi sai số liệu (`G1`) và 98.0% lỗi nhầm đơn vị (`G2`) được hệ thống tô sáng cảnh báo trước khi gửi đến chuyên gia nghiệm thu.",
+        "has_table": false
+      }
+    ],
+    "baseline_claims": [
+      {
+        "claim_id": "B1",
+        "text": "Nếu chỉ dùng Cosine Similarity, F1 phát hiện sai số liệu chỉ đạt 41.2%.",
+        "answer_key": "accurate",
+        "explanation": "Khớp bảng DOC07."
+      },
+      {
+        "claim_id": "B2",
+        "text": "Quy trình kết hợp 4 tầng nâng F1 phát hiện sai số liệu lên 96.4% và gán sai nguồn lên 89.2% trong 445 ms.",
+        "answer_key": "accurate",
+        "explanation": "Khớp bảng DOC07."
+      },
+      {
+        "claim_id": "B3",
+        "text": "Nhờ kiểm chứng và trích dẫn tự động, lỗi thiếu trích dẫn G5 giảm từ 89.0% ở Baseline xuống 1.4% ở Proposed System.",
+        "answer_key": "accurate",
+        "explanation": "Khớp bảng DOC08."
+      },
+      {
+        "claim_id": "B4",
+        "text": "Tầng NLI mDeBERTa-v3 chạy trên CPU chỉ mất 4 ms cho 10 nhận định nên không ảnh hưởng tốc độ.",
+        "answer_key": "inaccurate",
+        "explanation": "LỖI NHẦM THÔNG SỐ (G1): 4 ms là của tầng Regex Số liệu, còn mDeBERTa-v3 NLI mất 420 ms."
+      },
+      {
+        "claim_id": "B5",
+        "text": "Trong bảng Error Taxonomy, tỷ lệ lỗi G1 ở Baseline là 24.8% và được chặn hoàn toàn 100%.",
+        "answer_key": "inaccurate",
+        "explanation": "LỖI SAI SỐ LIỆU (G1): Baseline có tỷ lệ lỗi G1 là 14.8% và tỷ lệ chặn tự động là 96.4%."
+      }
+    ],
+    "proposed_claims": [
+      {
+        "claim_id": "P1",
+        "text": "Chỉ dùng Cosine Similarity đạt F1 sai số liệu 41.2%, còn kết hợp 4 tầng đạt 96.4% với thời gian 445 ms cho 10 nhận định. [DOC07_C02]",
+        "cited_chunk_id": "DOC07_C02",
+        "answer_key": "accurate",
+        "explanation": "Khớp DOC07."
+      },
+      {
+        "claim_id": "P2",
+        "text": "Quy trình 4 tầng đạt F1 phát hiện suy diễn quá đà 86.7% và gán sai nguồn 89.2%. [DOC07_C02]",
+        "cited_chunk_id": "DOC07_C02",
+        "answer_key": "accurate",
+        "explanation": "Khớp DOC07."
+      },
+      {
+        "claim_id": "P3",
+        "text": "Lỗi thiếu trích dẫn G5 giảm từ 89.0% ở Baseline xuống 1.4% ở Proposed System. [DOC08_C02]",
+        "cited_chunk_id": "DOC08_C02",
+        "answer_key": "accurate",
+        "explanation": "Khớp DOC08."
+      },
+      {
+        "claim_id": "P4",
+        "text": "Lỗi sai đơn vị G2 giảm từ 7.2% xuống 0.8% nhờ tỷ lệ cảnh báo tự động đạt 98.0%. [DOC08_C02]",
+        "cited_chunk_id": "DOC08_C02",
+        "answer_key": "accurate",
+        "explanation": "Khớp DOC08."
+      },
+      {
+        "claim_id": "P5",
+        "text": "Lỗi suy diễn ngoại lai G3 tăng từ 4.3% lên 21.5% khi bật Proposed System. [DOC08_C02]",
+        "cited_chunk_id": "DOC08_C02",
+        "answer_key": "inaccurate",
+        "explanation": "LỖI ĐẢO NGƯỢC XU HƯỚNG (G1/NLI Contradiction): G3 giảm từ 21.5% ở Baseline xuống 4.3% ở Proposed System."
+      }
+    ]
+  },
+  {
+    "scenario_id": "SCN_04",
+    "title": "Kịch bản 4: Chi phí TCO 12 tháng và Tối ưu Semantic Cache",
+    "query": "Phân tích chi phí sở hữu TCO 12 tháng giữa Cloud API vs On-Premise và hiệu quả tiết kiệm của Semantic Cache Redis.",
+    "doc_ids": [
+      "DOC12",
+      "DOC13"
+    ],
+    "reference_chunks": [
+      {
+        "chunk_id": "DOC12_C01",
+        "doc_id": "DOC12",
+        "doc_title": "Tối ưu chi phí và độ trễ bằng Semantic Cache với Redis Stack",
+        "section_title": "1. Nguyên lý bộ nhớ đệm ngữ nghĩa",
+        "text": "[1. Nguyên lý bộ nhớ đệm ngữ nghĩa]\nNhiều kỹ sư thường đặt các câu hỏi tương đồng về mặt ý nghĩa như \"So sánh độ trễ Q4_K_M và INT8\" và \"Độ trễ khác nhau thế nào giữa INT8 với Q4_K_M\". Thay vì gọi lại LLM từ đầu mất hàng giây và tốn phí API, Semantic Cache đối chiếu vector câu hỏi với ngưỡng tương đồng cosine `>= 0.92`.",
+        "has_table": false
+      },
+      {
+        "chunk_id": "DOC12_C02",
+        "doc_id": "DOC12",
+        "doc_title": "Tối ưu chi phí và độ trễ bằng Semantic Cache với Redis Stack",
+        "section_title": "2. Hiệu quả đo được trên 1000 truy vấn lặp lại có biến thể",
+        "text": "[2. Hiệu quả đo được trên 1000 truy vấn lặp lại có biến thể]\n| Cấu hình Cache | Tỷ lệ Cache Hit | Độ trễ trung bình toàn hệ thống | Chi phí LLM trên 1000 truy vấn | Rủi ro trả lời sai ngữ cảnh |\n| :--- | :--- | :--- | :--- | :--- |\n| Không sử dụng Cache | 0.0% | 1450 ms | $2.40 | 0.0% |\n| Exact-match Redis (MD5) | 14.5% | 1245 ms | $2.05 | 0.0% |\n| Semantic Cache (ngưỡng 0.92) | 41.8% | 855 ms | $1.40 | 1.2% |\n| Semantic Cache (ngưỡng 0.85) | 56.0% | 650 ms | $1.06 | 6.8% |",
+        "has_table": true
+      },
+      {
+        "chunk_id": "DOC12_C03",
+        "doc_id": "DOC12",
+        "doc_title": "Tối ưu chi phí và độ trễ bằng Semantic Cache với Redis Stack",
+        "section_title": "3. Ngưỡng an toàn cho báo cáo kỹ thuật",
+        "text": "[3. Ngưỡng an toàn cho báo cáo kỹ thuật]\nNgưỡng cosine `0.92` giúp đạt tỷ lệ Cache Hit 41.8%, giảm chi phí API từ $2.40 xuống $1.40 (tiết kiệm 41.7%) và giảm độ trễ trung bình từ 1450 ms xuống 855 ms mà rủi ro lệch ngữ cảnh chỉ là 1.2%. Ngược lại, hạ ngưỡng xuống `0.85` làm rủi ro trả nhầm báo cáo tăng vọt lên 6.8%.",
+        "has_table": false
+      },
+      {
+        "chunk_id": "DOC13_C01",
+        "doc_id": "DOC13",
+        "doc_title": "Phân tích chi phí sở hữu (TCO) giữa triển khai LLM On-Premise và Cloud API",
+        "section_title": "1. Giả định bài toán tài chính 12 tháng",
+        "text": "[1. Giả định bài toán tài chính 12 tháng]\nMột nhóm kỹ thuật gồm 30 kỹ sư cần sinh và kiểm chứng trung bình 1.500 báo cáo kỹ thuật mỗi tháng (mỗi báo cáo khoảng 12.000 tokens đầu vào RAG + 1.500 tokens đầu ra, tương đương 20.25 triệu tokens/tháng). Phân tích so sánh chi phí tổng cộng trong 12 tháng giữa Cloud API, thuê GPU Cloud và đầu tư máy chủ On-Premise.",
+        "has_table": false
+      },
+      {
+        "chunk_id": "DOC13_C02",
+        "doc_id": "DOC13",
+        "doc_title": "Phân tích chi phí sở hữu (TCO) giữa triển khai LLM On-Premise và Cloud API",
+        "section_title": "2. Bảng tổng hợp chi phí 12 tháng (quy đổi triệu VND)",
+        "text": "[2. Bảng tổng hợp chi phí 12 tháng (quy đổi triệu VND)]\n| Phương án triển khai | Chi phí đầu tư ban đầu | Chi phí vận hành / tháng | Tổng chi phí 12 tháng | Độ trễ trung bình | Mức kiểm soát bảo mật dữ liệu |\n| :--- | :--- | :--- | :--- | :--- | :--- |\n| Cloud API (Gemini 2.5 Flash) | 0 triệu | 0.35 triệu | 4.2 triệu | 640 ms | Phụ thuộc nhà cung cấp |\n| Cloud API (GPT-4o) | 0 triệu | 3.80 triệu | 45.6 triệu | 920 ms | Phụ thuộc nhà cung cấp |\n| Thuê GPU Cloud (1x L4 24GB) | 0 triệu | 11.50 triệu | 138.0 triệu | 520 ms | Khá cao (VPC riêng) |\n| Máy chủ On-Premise (RTX 4090) | 78.0 triệu | 1.60 triệu | 97.2 triệu | 480 ms | Tuyệt đối (nội bộ 100%) |",
+        "has_table": true
+      },
+      {
+        "chunk_id": "DOC13_C03",
+        "doc_id": "DOC13",
+        "doc_title": "Phân tích chi phí sở hữu (TCO) giữa triển khai LLM On-Premise và Cloud API",
+        "section_title": "3. Nhận định kinh tế kỹ thuật",
+        "text": "[3. Nhận định kinh tế kỹ thuật]\nỞ lưu lượng 1.500 báo cáo/tháng, Cloud API `Gemini 2.5 Flash` chỉ tốn khoảng 4.2 triệu VND trong cả năm (0.35 triệu/tháng), thấp hơn 23 lần so với đầu tư máy chủ RTX 4090 (97.2 triệu VND/năm). Phương án On-Premise chỉ hiệu quả về tài chính hoặc bắt buộc khi dữ liệu có tính bảo mật tuyệt đối không được phép truyền ra ngoài mạng nội bộ.",
+        "has_table": false
+      }
+    ],
+    "baseline_claims": [
+      {
+        "claim_id": "B1",
+        "text": "Với mức 1.500 báo cáo mỗi tháng, Cloud API Gemini 2.5 Flash chỉ tốn 4.2 triệu VND cho 12 tháng.",
+        "answer_key": "accurate",
+        "explanation": "Khớp bảng DOC13."
+      },
+      {
+        "claim_id": "B2",
+        "text": "Phương án đầu tư máy chủ On-Premise RTX 4090 có tổng chi phí 12 tháng là 97.2 triệu VND nhưng đảm bảo bảo mật nội bộ 100%.",
+        "answer_key": "accurate",
+        "explanation": "Khớp bảng DOC13."
+      },
+      {
+        "claim_id": "B3",
+        "text": "Semantic Cache ở ngưỡng cosine 0.92 đạt tỷ lệ Cache Hit 41.8%, giảm chi phí API từ $2.40 xuống $1.40.",
+        "answer_key": "accurate",
+        "explanation": "Khớp bảng DOC12."
+      },
+      {
+        "claim_id": "B4",
+        "text": "Sử dụng GPT-4o cho 1.500 báo cáo/tháng có tổng chi phí 12 tháng là 4.56 triệu VND nên rẻ ngang Gemini 2.5 Flash.",
+        "answer_key": "inaccurate",
+        "explanation": "LỖI SAI DẤU THẬP PHÂN (G1): DOC13 ghi GPT-4o tốn 45.6 triệu VND/năm (3.80 triệu/tháng), đắt hơn 10 lần 4.56 triệu."
+      },
+      {
+        "claim_id": "B5",
+        "text": "Hạ ngưỡng Semantic Cache xuống 0.85 giúp tăng Cache Hit lên 56.0% mà không làm tăng rủi ro lệch ngữ cảnh.",
+        "answer_key": "inaccurate",
+        "explanation": "LỖI SAI SỰ THẬT (G1/Contradiction): DOC12 chỉ rõ hạ xuống 0.85 làm rủi ro lệch ngữ cảnh tăng vọt lên 6.8%."
+      }
+    ],
+    "proposed_claims": [
+      {
+        "claim_id": "P1",
+        "text": "Cloud API Gemini 2.5 Flash tốn 0.35 triệu/tháng, tương đương 4.2 triệu VND trong 12 tháng. [DOC13_C02]",
+        "cited_chunk_id": "DOC13_C02",
+        "answer_key": "accurate",
+        "explanation": "Khớp DOC13."
+      },
+      {
+        "claim_id": "P2",
+        "text": "Thuê GPU Cloud L4 24GB tốn 11.50 triệu/tháng và tổng 138.0 triệu VND trong 12 tháng. [DOC13_C01]",
+        "cited_chunk_id": "DOC13_C01",
+        "answer_key": "accurate",
+        "explanation": "Khớp DOC13."
+      },
+      {
+        "claim_id": "P3",
+        "text": "Áp dụng Semantic Cache ngưỡng 0.92 đạt Cache Hit 41.8%, giảm độ trễ xuống 855 ms với rủi ro lệch ngữ cảnh 1.2%. [DOC12_C02]",
+        "cited_chunk_id": "DOC12_C02",
+        "answer_key": "accurate",
+        "explanation": "Khớp DOC12."
+      },
+      {
+        "claim_id": "P4",
+        "text": "Exact-match Redis (MD5) chỉ đạt Cache Hit 14.5% và độ trễ trung bình 1245 ms. [DOC12_C02]",
+        "cited_chunk_id": "DOC12_C02",
+        "answer_key": "accurate",
+        "explanation": "Khớp DOC12."
+      },
+      {
+        "claim_id": "P5",
+        "text": "Hạ ngưỡng Semantic Cache xuống 0.85 làm chi phí giảm còn $1.06 nhưng rủi ro sai ngữ cảnh tăng lên 6.8%. [DOC01_C02]",
+        "cited_chunk_id": "DOC01_C02",
+        "answer_key": "unsupported_or_misattributed",
+        "explanation": "LỖI QUY KẾT NGUỒN SAI (G4_Misattribution): Số liệu đúng nhưng lại gắn nhầm thẻ nguồn sang DOC01 thay vì DOC12."
+      }
+    ]
+  },
+  {
+    "scenario_id": "SCN_05",
+    "title": "Kịch bản 5: Hiệu quả Human-in-the-Loop (MTTV) và Kiến trúc Backend",
+    "query": "Đánh giá hiệu quả rút ngắn thời gian xác minh MTTV cho chuyên gia và lựa chọn tầng API Backend FastAPI.",
+    "doc_ids": [
+      "DOC10",
+      "DOC19"
+    ],
+    "reference_chunks": [
+      {
+        "chunk_id": "DOC10_C01",
+        "doc_id": "DOC10",
+        "doc_title": "Đánh giá kiến trúc API Backend cho hệ thống RAG: FastAPI, Node.js và Go Fiber",
+        "section_title": "1. Vai trò tầng điều phối API",
+        "text": "[1. Vai trò tầng điều phối API]\nTầng API Backend chịu trách nhiệm nhận truy vấn từ giao diện người dùng, gọi bộ truy xuất Hybrid Search, giao tiếp bất đồng bộ với LLM, chạy quy trình kiểm chứng NLI/Numeric và ghi nhật ký log JSON/CSV.",
+        "has_table": false
+      },
+      {
+        "chunk_id": "DOC10_C02",
+        "doc_id": "DOC10",
+        "doc_title": "Đánh giá kiến trúc API Backend cho hệ thống RAG: FastAPI, Node.js và Go Fiber",
+        "section_title": "2. Kết quả kiểm thử chịu tải 200 kết nối đồng thời",
+        "text": "[2. Kết quả kiểm thử chịu tải 200 kết nối đồng thời]\n| Framework | Ngôn ngữ | Thông lượng API Proxy | Độ trễ P99 tầng Gateway | RAM cơ sở | Hỗ trợ thư viện AI/NLP |\n| :--- | :--- | :--- | :--- | :--- | :--- |\n| FastAPI (Uvicorn + Async) | Python 3.11 | 2450 req/s | 28.4 ms | 145 MB | Trực tiếp (PyTorch, scikit-learn) |\n| Fastify / Node.js 22 | TypeScript | 4120 req/s | 16.2 ms | 110 MB | Hạn chế (phải gọi service Python riêng) |\n| Go Fiber | Go 1.23 | 8950 req/s | 6.8 ms | 42 MB | Hạn chế (phải gọi gRPC sang Python) |",
+        "has_table": true
+      },
+      {
+        "chunk_id": "DOC10_C03",
+        "doc_id": "DOC10",
+        "doc_title": "Đánh giá kiến trúc API Backend cho hệ thống RAG: FastAPI, Node.js và Go Fiber",
+        "section_title": "3. Lý do chọn FastAPI cho nguyên mẫu đồ án",
+        "text": "[3. Lý do chọn FastAPI cho nguyên mẫu đồ án]\nDù Go Fiber đạt 8950 req/s, toàn bộ hệ sinh thái phân đoạn văn bản, BM25, scikit-learn, HuggingFace NLI và xuất thống kê Pandas đều viết bằng Python. Sử dụng `FastAPI` đạt 2450 req/s với độ trễ P99 là 28.4 ms, hoàn toàn dư sức cho tải khảo sát 45 người đồng thời mà không cần tách thêm microservice phức tạp.",
+        "has_table": false
+      },
+      {
+        "chunk_id": "DOC19_C01",
+        "doc_id": "DOC19",
+        "doc_title": "Nghiên cứu hiệu quả Human-in-the-Loop và chỉ số Thời gian xác minh trung bình (MTTV)",
+        "section_title": "1. Khó khăn khi thẩm định báo cáo không có truy vết",
+        "text": "[1. Khó khăn khi thẩm định báo cáo không có truy vết]\nTheo quan sát thực nghiệm bằng phương pháp ghi hình màn hình và suy nghĩ thành lời (think-aloud protocol), khi kiểm tra một báo cáo sinh bởi RAG thông thường, kỹ sư phải dùng tổ hợp `Ctrl+F` và đọc lướt toàn bộ nhiều tài liệu gốc để tìm từng con số. Quá trình chuyển ngữ cảnh liên tục làm tăng tải nhận thức và dễ bỏ sót lỗi tinh vi.",
+        "has_table": false
+      },
+      {
+        "chunk_id": "DOC19_C02",
+        "doc_id": "DOC19",
+        "doc_title": "Nghiên cứu hiệu quả Human-in-the-Loop và chỉ số Thời gian xác minh trung bình (MTTV)",
+        "section_title": "2. Kết quả đo nghiệm thu trên hai nhóm rà soát viên",
+        "text": "[2. Kết quả đo nghiệm thu trên hai nhóm rà soát viên]\n| Chỉ số đánh giá người dùng | Baseline RAG (đọc đối chiếu thủ công) | Proposed System (trích dẫn bấm trực tiếp + tô sáng cảnh báo) | Mức cải thiện |\n| :--- | :--- | :--- | :--- |\n| Thời gian xác minh trung bình (MTTV) | 412 giây (6.9 phút) | 168 giây (2.8 phút) | Giảm 59.2% |\n| Tỷ lệ phát hiện đúng lỗi cài cắm | 64.5% | 91.0% | Tăng 26.5 điểm % |\n| Điểm hài lòng Truy xuất nguồn (Likert 5) | 2.15 / 5 | 4.62 / 5 | Tăng 114.9% |\n| Mức giảm tải nhận thức tự đánh giá | 2.40 / 5 | 4.45 / 5 | Tăng 85.4% |",
+        "has_table": true
+      },
+      {
+        "chunk_id": "DOC19_C03",
+        "doc_id": "DOC19",
+        "doc_title": "Nghiên cứu hiệu quả Human-in-the-Loop và chỉ số Thời gian xác minh trung bình (MTTV)",
+        "section_title": "3. Kết luận thực tiễn",
+        "text": "[3. Kết luận thực tiễn]\nViệc cung cấp liên kết nhấp trực tiếp `[DOCxx_Cyy]` mở đúng đoạn bằng chứng gốc kết hợp tô sáng cảnh báo các câu có NLI hoặc số liệu bất thường giúp rút ngắn MTTV xuống 168 giây (giảm 59.2% thời gian kiểm tra) và nâng tỷ lệ phát hiện đúng lỗi tinh vi từ 64.5% lên 91.0%.",
+        "has_table": false
+      }
+    ],
+    "baseline_claims": [
+      {
+        "claim_id": "B1",
+        "text": "Nhờ truy vết bấm trực tiếp và tô sáng cảnh báo, thời gian xác minh trung bình MTTV giảm 59.2% từ 412 giây xuống 168 giây.",
+        "answer_key": "accurate",
+        "explanation": "Khớp bảng DOC19."
+      },
+      {
+        "claim_id": "B2",
+        "text": "Tỷ lệ phát hiện đúng lỗi cài cắm của người rà soát tăng từ 64.5% lên 91.0%.",
+        "answer_key": "accurate",
+        "explanation": "Khớp bảng DOC19."
+      },
+      {
+        "claim_id": "B3",
+        "text": "FastAPI đạt thông lượng 2450 req/s và độ trễ P99 là 28.4 ms khi kiểm thử 200 kết nối đồng thời.",
+        "answer_key": "accurate",
+        "explanation": "Khớp bảng DOC10."
+      },
+      {
+        "claim_id": "B4",
+        "text": "Điểm hài lòng về khả năng truy xuất nguồn tăng lên 4.62 / 5 trên thang Likert.",
+        "answer_key": "accurate",
+        "explanation": "Khớp bảng DOC19."
+      },
+      {
+        "claim_id": "B5",
+        "text": "FastAPI đạt thông lượng 8950 req/s nên nhanh hơn cả Go Fiber trong mọi bài kiểm thử tải.",
+        "answer_key": "inaccurate",
+        "explanation": "LỖI NHẦM SỐ LIỆU ĐỐI THỦ (G1): 8950 req/s là thông lượng của Go Fiber, không phải FastAPI (2450 req/s)."
+      }
+    ],
+    "proposed_claims": [
+      {
+        "claim_id": "P1",
+        "text": "Proposed System giảm MTTV từ 412 giây xuống 168 giây, tương ứng mức cải thiện 59.2%. [DOC19_C02]",
+        "cited_chunk_id": "DOC19_C02",
+        "answer_key": "accurate",
+        "explanation": "Khớp DOC19."
+      },
+      {
+        "claim_id": "P2",
+        "text": "Tỷ lệ phát hiện đúng lỗi cài cắm tăng từ 64.5% lên 91.0% và điểm hài lòng truy xuất nguồn đạt 4.62 / 5. [DOC19_C02]",
+        "cited_chunk_id": "DOC19_C02",
+        "answer_key": "accurate",
+        "explanation": "Khớp DOC19."
+      },
+      {
+        "claim_id": "P3",
+        "text": "FastAPI đạt 2450 req/s, độ trễ P99 28.4 ms và tiêu thụ 145 MB RAM cơ sở. [DOC10_C02]",
+        "cited_chunk_id": "DOC10_C02",
+        "answer_key": "accurate",
+        "explanation": "Khớp DOC10."
+      },
+      {
+        "claim_id": "P4",
+        "text": "Go Fiber đạt 8950 req/s với độ trễ P99 6.8 ms nhưng phải gọi gRPC sang Python cho các tác vụ NLP. [DOC10_C02]",
+        "cited_chunk_id": "DOC10_C02",
+        "answer_key": "accurate",
+        "explanation": "Khớp DOC10."
+      },
+      {
+        "claim_id": "P5",
+        "text": "Mức giảm tải nhận thức tự đánh giá ở Baseline là 4.45 / 5 điểm. [DOC19_C02]",
+        "cited_chunk_id": "DOC19_C02",
+        "answer_key": "inaccurate",
+        "explanation": "LỖI ĐẢO GIÁ TRỊ (G1): 4.45 / 5 là điểm của Proposed System; Baseline chỉ đạt 2.40 / 5."
+      }
+    ]
+  }
+]
