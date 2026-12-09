@@ -61,8 +61,15 @@ class CorpusIndex:
         self.bm25: BM25Okapi | None = None
 
     def build_from_corpus(self, save: bool = True) -> None:
-        """Load all corpus files, chunk them, fit embeddings + BM25, and persist to disk."""
+        """Load all corpus files (plus uploaded docs if separate), chunk, fit embeddings + BM25."""
         raw_docs = load_corpus_documents(self.settings.corpus_dir)
+        upload_dir = getattr(self.settings, "upload_corpus_dir", self.settings.corpus_dir)
+        if upload_dir != self.settings.corpus_dir and upload_dir.exists():
+            seen_ids = {d.doc_id for d in raw_docs}
+            for extra_doc in load_corpus_documents(upload_dir):
+                if extra_doc.doc_id not in seen_ids:
+                    raw_docs.append(extra_doc)
+                    seen_ids.add(extra_doc.doc_id)
         self.chunks = chunk_corpus(
             raw_docs,
             target_chars=self.settings.chunk_target_chars,
@@ -113,7 +120,7 @@ class CorpusIndex:
             encoding="utf-8",
         )
         np.save(idx_dir / "embeddings.npy", self.embeddings)
-        self.embedding_engine.save_state(idx_dir / "tfidf_state.joblib")
+        self.embedding_engine.save_state(idx_dir / "tfidf_state.json")
 
         meta = {
             "doc_count": len(self.documents),
@@ -157,7 +164,7 @@ class CorpusIndex:
                 self.bm25 = BM25Okapi(tokenized_corpus) if tokenized_corpus else None
 
                 if self.embedding_engine.active_backend == "tfidf_svd":
-                    loaded_state = self.embedding_engine.load_state(idx_dir / "tfidf_state.joblib")
+                    loaded_state = self.embedding_engine.load_state(idx_dir / "tfidf_state.json")
                     if not loaded_state:
                         self.embeddings = self.embedding_engine.fit_passages(texts)
                 return

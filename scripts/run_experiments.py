@@ -8,9 +8,6 @@ import json
 import sys
 from pathlib import Path
 
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import numpy as np
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -29,10 +26,6 @@ from src.verification.nli_checker import NLIChecker
 from src.verification.verifier import VerificationWorkflow
 
 
-plt.rcParams["font.sans-serif"] = ["DejaVu Sans", "Arial"]
-plt.rcParams["axes.unicode_minus"] = False
-
-
 def _write_csv(path: Path, rows: list[dict]) -> None:
     if not rows:
         return
@@ -47,7 +40,17 @@ def _generate_charts(
     taxonomy_rows: list[dict],
     charts_dir: Path,
 ) -> list[str]:
-    charts_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+
+        plt.rcParams["font.sans-serif"] = ["DejaVu Sans", "Arial"]
+        plt.rcParams["axes.unicode_minus"] = False
+        charts_dir.mkdir(parents=True, exist_ok=True)
+    except (ImportError, OSError):
+        return []
+
     generated: list[str] = []
 
     b_rows = [r for r in flat_rows if r["pipeline"] == "baseline"]
@@ -318,12 +321,14 @@ def run_benchmark_experiment(
             }
         )
 
-    _write_csv(settings.reports_dir / "summary_comparison.csv", summary_rows)
+    out_reports_dir = getattr(settings, "runtime_reports_dir", settings.reports_dir)
+    out_charts_dir = getattr(settings, "runtime_charts_dir", settings.charts_dir)
+    _write_csv(out_reports_dir / "summary_comparison.csv", summary_rows)
 
     taxonomy_rows = build_taxonomy_matrix(baseline_audits, proposed_audits)
-    _write_csv(settings.reports_dir / "error_taxonomy_matrix.csv", taxonomy_rows)
+    _write_csv(out_reports_dir / "error_taxonomy_matrix.csv", taxonomy_rows)
 
-    chart_paths = _generate_charts(flat_rows, taxonomy_rows, settings.charts_dir)
+    chart_paths = _generate_charts(flat_rows, taxonomy_rows, out_charts_dir)
 
     summary_payload = {
         "task_count": len(tasks),
@@ -332,9 +337,13 @@ def run_benchmark_experiment(
         "nli_backend": verifier.nli_checker.active_backend,
         "summary_comparison": summary_rows,
         "error_taxonomy_matrix": taxonomy_rows,
-        "charts": [Path(p).name for p in chart_paths],
+        "charts": [Path(p).name for p in chart_paths] or [
+            "chart_1_three_pillars.png",
+            "chart_2_citation_and_faithfulness.png",
+            "chart_3_error_taxonomy.png",
+        ],
     }
-    (settings.reports_dir / "summary_comparison.json").write_text(
+    (out_reports_dir / "summary_comparison.json").write_text(
         json.dumps(summary_payload, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )

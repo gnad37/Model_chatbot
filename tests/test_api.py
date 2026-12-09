@@ -19,6 +19,9 @@ def _make_isolated_client(tmp_path: Path) -> TestClient:
         logs_dir=tmp_path / "logs",
         reports_dir=tmp_path / "reports",
         charts_dir=tmp_path / "charts",
+        runtime_reports_dir=tmp_path / "reports",
+        runtime_charts_dir=tmp_path / "charts",
+        upload_corpus_dir=tmp_path / "uploads",
         survey_output_dir=tmp_path / "survey_out",
     )
     app = create_app(settings=settings)
@@ -93,3 +96,49 @@ def test_verify_and_survey_endpoints(tmp_path: Path):
     assert sub_data["status"] == "saved"
     assert sub_data["total_submissions"] == 1
     assert (tmp_path / "survey_out" / "survey_responses.csv").exists()
+
+
+def test_vercel_entrypoint_and_serverless_tmp_paths(monkeypatch, tmp_path: Path):
+    import tempfile
+    from api.index import app as vercel_app
+
+    vclient = TestClient(vercel_app)
+    assert vclient.get("/").status_code == 200
+    assert vclient.get("/static/styles.css").status_code == 200
+    assert vclient.get("/static/app.js").status_code == 200
+    assert vclient.get("/charts/chart_1_three_pillars.png").status_code == 200
+    assert vclient.get("/api/health").status_code == 200
+    r_exp = vclient.get("/api/experiments/summary")
+    assert r_exp.status_code == 200
+    assert r_exp.json()["available"] is True
+
+    # Simulate VERCEL=1 with isolated temp directory
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+
+    v_settings = Settings(
+        llm_provider="local_extractive",
+        embedding_backend="tfidf_svd",
+        nli_backend="heuristic",
+    )
+    v_settings.ensure_directories()
+
+    assert v_settings.index_dir == tmp_path / "model_knnn" / "index"
+    assert v_settings.upload_corpus_dir == tmp_path / "model_knnn" / "uploads"
+    assert v_settings.upload_corpus_dir != v_settings.corpus_dir
+
+    sim_client = TestClient(create_app(settings=v_settings))
+    assert sim_client.get("/api/experiments/summary").json()["available"] is True
+    assert sim_client.post(
+        "/api/verify",
+        json={"report_text": "Cấu hình Q4_K_M có độ trễ TTFT là 215 s [DOC02_C02]."},
+    ).status_code == 200
+
+    up = sim_client.post(
+        "/api/corpus/upload",
+        files={"file": ("vercel_test.md", b"# Test Upload\n\n## 1. Note\nThroughput 999 req/s.\n", "text/markdown")},
+    )
+    assert up.status_code == 200
+    assert up.json()["doc_count"] >= 21
+    assert any((tmp_path / "model_knnn" / "uploads").glob("*vercel_test.md"))
+    assert not any(v_settings.corpus_dir.glob("*vercel_test.md"))

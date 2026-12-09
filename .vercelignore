@@ -1,0 +1,13 @@
+.venv/
+venv/
+.git/
+.env
+__pycache__/
+.pytest_cache/
+data/index/
+outputs/logs/
+outputs/survey/
+outputs/reports/survey_demo_schema_analysis.json
+outputs/charts/chart_4_demo_schema_survey.png
+*.pyc
+*.pyo

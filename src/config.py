@@ -1,11 +1,22 @@
 """Application configuration loaded from environment variables and .env."""
 
+from __future__ import annotations
+
+import os
+import tempfile
 from functools import lru_cache
 from pathlib import Path
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+
+def _vercel_tmp_sub(name: str, local_default: Path) -> Path:
+    if os.environ.get("VERCEL"):
+        return Path(tempfile.gettempdir()) / "model_knnn" / name
+    return local_default
 
 
 class Settings(BaseSettings):
@@ -17,17 +28,22 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    # Paths
+    # Read-only bundled project paths
     project_root: Path = PROJECT_ROOT
     corpus_dir: Path = PROJECT_ROOT / "data" / "corpus"
     benchmark_dir: Path = PROJECT_ROOT / "data" / "benchmark"
     survey_dir: Path = PROJECT_ROOT / "data" / "survey"
-    index_dir: Path = PROJECT_ROOT / "data" / "index"
-    logs_dir: Path = PROJECT_ROOT / "outputs" / "logs"
     reports_dir: Path = PROJECT_ROOT / "outputs" / "reports"
     charts_dir: Path = PROJECT_ROOT / "outputs" / "charts"
-    survey_output_dir: Path = PROJECT_ROOT / "outputs" / "survey"
     frontend_dir: Path = PROJECT_ROOT / "frontend"
+
+    # Writable runtime paths (automatically routed to /tmp/model_knnn on Vercel)
+    index_dir: Path = Field(default_factory=lambda: _vercel_tmp_sub("index", PROJECT_ROOT / "data" / "index"))
+    logs_dir: Path = Field(default_factory=lambda: _vercel_tmp_sub("logs", PROJECT_ROOT / "outputs" / "logs"))
+    survey_output_dir: Path = Field(default_factory=lambda: _vercel_tmp_sub("survey", PROJECT_ROOT / "outputs" / "survey"))
+    upload_corpus_dir: Path = Field(default_factory=lambda: _vercel_tmp_sub("uploads", PROJECT_ROOT / "data" / "corpus"))
+    runtime_reports_dir: Path = Field(default_factory=lambda: _vercel_tmp_sub("reports", PROJECT_ROOT / "outputs" / "reports"))
+    runtime_charts_dir: Path = Field(default_factory=lambda: _vercel_tmp_sub("charts", PROJECT_ROOT / "outputs" / "charts"))
 
     # LLM settings
     llm_provider: str = "auto"  # auto | gemini | openai | groq | ollama | local_extractive
@@ -69,18 +85,19 @@ class Settings(BaseSettings):
     numeric_tolerance: float = 0.01
 
     def ensure_directories(self) -> None:
-        """Create required data and output directories if missing."""
+        """Create writable runtime directories if missing (safe on read-only serverless hosts)."""
         for d in (
-            self.corpus_dir,
-            self.benchmark_dir,
-            self.survey_dir,
             self.index_dir,
             self.logs_dir,
-            self.reports_dir,
-            self.charts_dir,
             self.survey_output_dir,
+            self.upload_corpus_dir,
+            self.runtime_reports_dir,
+            self.runtime_charts_dir,
         ):
-            d.mkdir(parents=True, exist_ok=True)
+            try:
+                d.mkdir(parents=True, exist_ok=True)
+            except OSError:
+                pass
 
 
 @lru_cache(maxsize=1)

@@ -4,15 +4,10 @@ from __future__ import annotations
 
 import argparse
 import json
-import random
 import sys
 from pathlib import Path
 
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import numpy as np
-from scipy import stats
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
@@ -21,16 +16,16 @@ if str(PROJECT_ROOT) not in sys.path:
 from src.config import get_settings
 
 
-plt.rcParams["font.sans-serif"] = ["DejaVu Sans", "Arial"]
-plt.rcParams["axes.unicode_minus"] = False
-
-
 def _paired_tests(baseline_vals: list[float], proposed_vals: list[float]) -> dict:
     if len(baseline_vals) < 3:
         return {"t_stat": None, "t_pvalue": None, "wilcoxon_stat": None, "wilcoxon_pvalue": None}
     diffs = np.asarray(proposed_vals) - np.asarray(baseline_vals)
     if np.allclose(diffs, 0.0):
         return {"t_stat": 0.0, "t_pvalue": 1.0, "wilcoxon_stat": 0.0, "wilcoxon_pvalue": 1.0}
+    try:
+        from scipy import stats
+    except ImportError:
+        return {"t_stat": None, "t_pvalue": None, "wilcoxon_stat": None, "wilcoxon_pvalue": None}
     t_res = stats.ttest_rel(proposed_vals, baseline_vals)
     try:
         w_res = stats.wilcoxon(proposed_vals, baseline_vals)
@@ -108,48 +103,58 @@ def analyze_responses(responses: list[dict], charts_dir: Path, is_synthetic_demo
         "preference_counts": pref_counts,
     }
 
-    # Generate Chart 4: MTTV + Likert 5 comparison
-    charts_dir.mkdir(parents=True, exist_ok=True)
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4.8), dpi=150)
+    # Generate Chart 4: MTTV + Likert 5 comparison (optional if matplotlib installed & dir writable)
+    try:
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
 
-    # Panel 1: MTTV
-    bars = ax1.bar(
-        ["Baseline RAG", "Proposed System"],
-        [mttv_b_mean, mttv_p_mean],
-        color=["#64748b", "#2563eb"],
-        width=0.48,
-    )
-    ax1.set_ylabel("Thời gian xác minh trung bình (giây)")
-    title_suffix = " [Dữ liệu kiểm thử Schema]" if is_synthetic_demo else f" (N={len(responses)})"
-    ax1.set_title(f"MTTV (Giảm {mttv_reduction_pct:.1f}%){title_suffix}")
-    ax1.grid(axis="y", linestyle="--", alpha=0.35)
-    for b in bars:
-        h = b.get_height()
-        ax1.annotate(f"{h:.1f}s", xy=(b.get_x() + b.get_width() / 2, h), xytext=(0, 4), textcoords="offset points", ha="center", fontweight="bold")
+        plt.rcParams["font.sans-serif"] = ["DejaVu Sans", "Arial"]
+        plt.rcParams["axes.unicode_minus"] = False
 
-    # Panel 2: Likert 5 Rubric
-    cats = ["Quality", "Accuracy", "Traceability"]
-    b_lik = [analysis["likert_rubric"]["quality"]["baseline_mean"], analysis["likert_rubric"]["accuracy"]["baseline_mean"], analysis["likert_rubric"]["traceability"]["baseline_mean"]]
-    p_lik = [analysis["likert_rubric"]["quality"]["proposed_mean"], analysis["likert_rubric"]["accuracy"]["proposed_mean"], analysis["likert_rubric"]["traceability"]["proposed_mean"]]
-    x = np.arange(len(cats))
-    w = 0.35
-    r1 = ax2.bar(x - w / 2, b_lik, w, label="Baseline RAG", color="#94a3b8")
-    r2 = ax2.bar(x + w / 2, p_lik, w, label="Proposed System", color="#059669")
-    ax2.set_ylim(0, 5.6)
-    ax2.set_ylabel("Điểm Likert trung bình (1–5)")
-    ax2.set_title("Điểm Rubric 3 Trụ cột (Likert 5)")
-    ax2.set_xticks(x)
-    ax2.set_xticklabels(cats)
-    ax2.grid(axis="y", linestyle="--", alpha=0.35)
-    ax2.legend()
-    for r in list(r1) + list(r2):
-        h = r.get_height()
-        ax2.annotate(f"{h:.2f}", xy=(r.get_x() + r.get_width() / 2, h), xytext=(0, 3), textcoords="offset points", ha="center", fontsize=8.5)
+        charts_dir.mkdir(parents=True, exist_ok=True)
+        fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4.8), dpi=150)
 
-    chart_name = "chart_4_demo_schema_survey.png" if is_synthetic_demo else "chart_4_survey_mttv_likert.png"
-    fig.tight_layout()
-    fig.savefig(charts_dir / chart_name)
-    plt.close(fig)
+        # Panel 1: MTTV
+        bars = ax1.bar(
+            ["Baseline RAG", "Proposed System"],
+            [mttv_b_mean, mttv_p_mean],
+            color=["#64748b", "#2563eb"],
+            width=0.48,
+        )
+        ax1.set_ylabel("Thời gian xác minh trung bình (giây)")
+        title_suffix = " [Dữ liệu kiểm thử Schema]" if is_synthetic_demo else f" (N={len(responses)})"
+        ax1.set_title(f"MTTV (Giảm {mttv_reduction_pct:.1f}%){title_suffix}")
+        ax1.grid(axis="y", linestyle="--", alpha=0.35)
+        for b in bars:
+            h = b.get_height()
+            ax1.annotate(f"{h:.1f}s", xy=(b.get_x() + b.get_width() / 2, h), xytext=(0, 4), textcoords="offset points", ha="center", fontweight="bold")
+
+        # Panel 2: Likert 5 Rubric
+        cats = ["Quality", "Accuracy", "Traceability"]
+        b_lik = [analysis["likert_rubric"]["quality"]["baseline_mean"], analysis["likert_rubric"]["accuracy"]["baseline_mean"], analysis["likert_rubric"]["traceability"]["baseline_mean"]]
+        p_lik = [analysis["likert_rubric"]["quality"]["proposed_mean"], analysis["likert_rubric"]["accuracy"]["proposed_mean"], analysis["likert_rubric"]["traceability"]["proposed_mean"]]
+        x = np.arange(len(cats))
+        w = 0.35
+        r1 = ax2.bar(x - w / 2, b_lik, w, label="Baseline RAG", color="#94a3b8")
+        r2 = ax2.bar(x + w / 2, p_lik, w, label="Proposed System", color="#059669")
+        ax2.set_ylim(0, 5.6)
+        ax2.set_ylabel("Điểm Likert trung bình (1–5)")
+        ax2.set_title("Điểm Rubric 3 Trụ cột (Likert 5)")
+        ax2.set_xticks(x)
+        ax2.set_xticklabels(cats)
+        ax2.grid(axis="y", linestyle="--", alpha=0.35)
+        ax2.legend()
+        for r in list(r1) + list(r2):
+            h = r.get_height()
+            ax2.annotate(f"{h:.2f}", xy=(r.get_x() + r.get_width() / 2, h), xytext=(0, 3), textcoords="offset points", ha="center", fontsize=8.5)
+
+        chart_name = "chart_4_demo_schema_survey.png" if is_synthetic_demo else "chart_4_survey_mttv_likert.png"
+        fig.tight_layout()
+        fig.savefig(charts_dir / chart_name)
+        plt.close(fig)
+    except (ImportError, OSError):
+        pass
 
     return analysis
 

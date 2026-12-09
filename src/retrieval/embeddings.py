@@ -1,21 +1,120 @@
-"""Embedding engine supporting Gemini Neural Embeddings, HuggingFace, and TF-IDF+SVD fallback."""
+"""Embedding engine supporting Gemini Neural Embeddings, HuggingFace, and zero-dependency NumPy TF-IDF."""
 
 from __future__ import annotations
 
+import json
 import logging
+import math
+import re
 import time
+from collections import Counter
 from pathlib import Path
 from typing import Sequence
 
 import httpx
-import joblib
 import numpy as np
-from sklearn.decomposition import TruncatedSVD
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.pipeline import FeatureUnion
-from sklearn.preprocessing import normalize
 
 logger = logging.getLogger(__name__)
+
+WORD_TOKEN_RE = re.compile(r"[A-Za-zÀ-ỹ0-9_.\-/%]+")
+
+
+def _l2_normalize_rows(arr: np.ndarray) -> np.ndarray:
+    if arr.size == 0:
+        return arr.astype(np.float32)
+    norms = np.linalg.norm(arr, axis=1, keepdims=True)
+    return (arr / np.maximum(norms, 1e-12)).astype(np.float32)
+
+
+def _extract_features(text: str) -> Counter[str]:
+    """Extract word unigrams, bigrams, and char_wb 3-4-grams for Vietnamese/technical text."""
+    low = text.lower()
+    raw_words = [w.strip(".,:;!?()[]{}\"'`") for w in WORD_TOKEN_RE.findall(low)]
+    words = [w for w in raw_words if w]
+
+    counts: Counter[str] = Counter()
+    for w in words:
+        counts[f"w:{w}"] += 1
+        # Split underscore/hyphen technical identifiers so sub-parts also match
+        if "_" in w or "-" in w:
+            for part in re.split(r"[_\-]+", w):
+                if len(part) >= 2:
+                    counts[f"w:{part}"] += 1
+        padded = f" {w} "
+        for n in (3, 4):
+            if len(padded) >= n:
+                for i in range(len(padded) - n + 1):
+                    counts[f"c:{padded[i : i + n]}"] += 1
+
+    for i in range(len(words) - 1):
+        counts[f"b:{words[i]}_{words[i + 1]}"] += 1
+
+    return counts
+
+
+class _NumpyTfidfModel:
+    """Fast, deterministic Pure-NumPy sublinear TF-IDF vectorizer (no sklearn/joblib needed)."""
+
+    def __init__(self, max_features: int = 4096) -> None:
+        self.max_features = max_features
+        self.vocab: dict[str, int] = {}
+        self.idf: np.ndarray = np.zeros((0,), dtype=np.float32)
+
+    def fit_transform(self, texts: Sequence[str]) -> np.ndarray:
+        n_docs = len(texts)
+        if n_docs == 0:
+            return np.zeros((0, 1), dtype=np.float32)
+
+        doc_counters = [_extract_features(t) for t in texts]
+        df: Counter[str] = Counter()
+        for cnt in doc_counters:
+            for term in cnt.keys():
+                df[term] += 1
+
+        # Prefer word & bigram terms, then highest DF character n-grams up to max_features
+        sorted_terms = sorted(
+            df.keys(),
+            key=lambda term: (-df[term], 0 if term.startswith(("w:", "b:")) else 1, term),
+        )[: self.max_features]
+
+        self.vocab = {term: idx for idx, term in enumerate(sorted_terms)}
+        n_feats = max(len(self.vocab), 1)
+        self.idf = np.ones((n_feats,), dtype=np.float32)
+        for term, idx in self.vocab.items():
+            self.idf[idx] = math.log((1.0 + n_docs) / (1.0 + df[term])) + 1.0
+
+        return self._vectorize_counters(doc_counters)
+
+    def transform(self, texts: Sequence[str]) -> np.ndarray:
+        if not self.vocab:
+            raise RuntimeError("TF-IDF model must be fitted before transforming queries.")
+        doc_counters = [_extract_features(t) for t in texts]
+        return self._vectorize_counters(doc_counters)
+
+    def _vectorize_counters(self, doc_counters: list[Counter[str]]) -> np.ndarray:
+        n_docs = len(doc_counters)
+        n_feats = max(len(self.vocab), 1)
+        mat = np.zeros((n_docs, n_feats), dtype=np.float32)
+        for row_idx, cnt in enumerate(doc_counters):
+            for term, tf in cnt.items():
+                col_idx = self.vocab.get(term)
+                if col_idx is not None and tf > 0:
+                    mat[row_idx, col_idx] = (1.0 + math.log(tf)) * float(self.idf[col_idx])
+        return _l2_normalize_rows(mat)
+
+    def to_dict(self) -> dict:
+        return {
+            "max_features": self.max_features,
+            "vocab": self.vocab,
+            "idf": [round(float(x), 6) for x in self.idf.tolist()],
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "_NumpyTfidfModel":
+        obj = cls(max_features=int(data.get("max_features", 4096)))
+        obj.vocab = {str(k): int(v) for k, v in data["vocab"].items()}
+        obj.idf = np.asarray(data["idf"], dtype=np.float32)
+        return obj
 
 
 def _hf_available_and_ready(model_name: str, allow_download: bool) -> bool:
@@ -58,8 +157,7 @@ class EmbeddingEngine:
         self.gemini_embedding_dim = gemini_embedding_dim
 
         self._hf_model = None
-        self._vectorizer: FeatureUnion | None = None
-        self._svd: TruncatedSVD | None = None
+        self._tfidf: _NumpyTfidfModel | None = None
         self._query_cache: dict[str, np.ndarray] = {}
         self._gemini_blocked_until: float = 0.0
 
@@ -80,7 +178,7 @@ class EmbeddingEngine:
             return self.gemini_embedding_model
         if self.active_backend == "huggingface":
             return self.model_name
-        return "tfidf_svd"
+        return "numpy_tfidf"
 
     def _ensure_hf_model(self):
         if self._hf_model is None:
@@ -154,11 +252,10 @@ class EmbeddingEngine:
             if last_exc is not None:
                 raise last_exc
 
-        arr = np.asarray(all_vecs, dtype=np.float32)
-        return np.asarray(normalize(arr, norm="l2", axis=1), dtype=np.float32)
+        return _l2_normalize_rows(np.asarray(all_vecs, dtype=np.float32))
 
     def fit_passages(self, passages: Sequence[str]) -> np.ndarray:
-        """Fit embedding pipeline (if TF-IDF+SVD) and encode all passages into L2-normalized vectors."""
+        """Fit embedding pipeline (if TF-IDF) and encode all passages into L2-normalized vectors."""
         texts = list(passages)
         if not texts:
             return np.zeros((0, 1), dtype=np.float32)
@@ -180,41 +277,8 @@ class EmbeddingEngine:
                 logger.warning("HuggingFace embedding failed (%s); falling back to tfidf_svd.", exc)
                 self.active_backend = "tfidf_svd"
 
-        # TF-IDF (word + char_wb) + optional TruncatedSVD fallback
-        self._vectorizer = FeatureUnion(
-            transformer_list=[
-                (
-                    "word",
-                    TfidfVectorizer(
-                        ngram_range=(1, 2),
-                        sublinear_tf=True,
-                        token_pattern=r"(?u)\b[A-Za-zÀ-ỹ0-9_.\-/%]+\b",
-                    ),
-                ),
-                (
-                    "char",
-                    TfidfVectorizer(
-                        analyzer="char_wb",
-                        ngram_range=(3, 5),
-                        sublinear_tf=True,
-                        min_df=1,
-                    ),
-                ),
-            ]
-        )
-        sparse_mat = self._vectorizer.fit_transform(texts)
-        n_samples, n_features = sparse_mat.shape
-
-        if n_samples >= 12 and n_features > 32:
-            n_comp = min(self.svd_dim, n_samples - 1, n_features - 1)
-            self._svd = TruncatedSVD(n_components=n_comp, random_state=42)
-            dense = self._svd.fit_transform(sparse_mat)
-        else:
-            self._svd = None
-            dense = sparse_mat.toarray()
-
-        normed = normalize(dense, norm="l2", axis=1)
-        return np.asarray(normed, dtype=np.float32)
+        self._tfidf = _NumpyTfidfModel(max_features=4096)
+        return self._tfidf.fit_transform(texts)
 
     def encode_queries(self, queries: Sequence[str]) -> np.ndarray:
         """Encode one or more query/claim strings into the same normalized vector space."""
@@ -239,33 +303,27 @@ class EmbeddingEngine:
             vecs = model.encode(prefixed, normalize_embeddings=True, show_progress_bar=False)
             return np.asarray(vecs, dtype=np.float32)
 
-        if self._vectorizer is None:
+        if self._tfidf is None:
             raise RuntimeError("TF-IDF EmbeddingEngine must be fitted before encoding queries.")
-        sparse_mat = self._vectorizer.transform(texts)
-        dense = self._svd.transform(sparse_mat) if self._svd is not None else sparse_mat.toarray()
-        normed = normalize(dense, norm="l2", axis=1)
-        return np.asarray(normed, dtype=np.float32)
+        return self._tfidf.transform(texts)
 
     def cosine_similarity_texts(self, text_a: str, text_b: str) -> float:
         """Compute cosine similarity between two texts."""
-        if self.active_backend == "tfidf_svd" and self._vectorizer is None:
-            vec = TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5))
-            mat = vec.fit_transform([text_a, text_b])
-            sim = float((mat[0] @ mat[1].T).toarray()[0, 0])
-            return max(0.0, min(1.0, sim))
+        if self.active_backend == "tfidf_svd" and self._tfidf is None:
+            vecs = _NumpyTfidfModel(max_features=1024).fit_transform([text_a, text_b])
+            return max(0.0, min(1.0, float(np.dot(vecs[0], vecs[1]))))
 
         vecs = self.encode_queries([text_a, text_b])
         sim = float(np.dot(vecs[0], vecs[1]))
         return max(0.0, min(1.0, sim))
 
     def save_state(self, path: Path) -> None:
-        if self.active_backend == "tfidf_svd" and self._vectorizer is not None:
-            joblib.dump({"vectorizer": self._vectorizer, "svd": self._svd}, path)
+        if self.active_backend == "tfidf_svd" and self._tfidf is not None:
+            path.write_text(json.dumps(self._tfidf.to_dict(), ensure_ascii=False), encoding="utf-8")
 
     def load_state(self, path: Path) -> bool:
         if not path.exists():
             return False
-        state = joblib.load(path)
-        self._vectorizer = state["vectorizer"]
-        self._svd = state["svd"]
+        data = json.loads(path.read_text(encoding="utf-8"))
+        self._tfidf = _NumpyTfidfModel.from_dict(data)
         return True

@@ -175,7 +175,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         else:
             final_name = f"{safe_stem}{suffix}"
 
-        dest = cfg.corpus_dir / final_name
+        upload_dir = getattr(cfg, "upload_corpus_dir", cfg.corpus_dir)
+        upload_dir.mkdir(parents=True, exist_ok=True)
+        dest = upload_dir / final_name
         content = await file.read()
         dest.write_bytes(content)
         st.reload_index()
@@ -227,8 +229,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "llm_mode": p_res.llm_mode,
         }
         log_path = cfg.logs_dir / "ui_compare_log.jsonl"
-        with log_path.open("a", encoding="utf-8") as fh:
-            fh.write(json.dumps(log_line, ensure_ascii=False) + "\n")
+        try:
+            with log_path.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(log_line, ensure_ascii=False) + "\n")
+        except OSError:
+            pass
 
         return CompareResponse(query=req.query, baseline=b_res, proposed=p_res, evidence_map=ev_map)
 
@@ -439,11 +444,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if not resp_json.exists():
             return {"n_respondents": 0}
         rows = json.loads(resp_json.read_text(encoding="utf-8"))
-        return analyze_responses(rows, cfg.charts_dir, is_synthetic_demo=False)
+        out_charts_dir = getattr(cfg, "runtime_charts_dir", cfg.charts_dir)
+        return analyze_responses(rows, out_charts_dir, is_synthetic_demo=False)
 
     @app.get("/api/experiments/summary")
     def get_experiment_summary() -> dict[str, Any]:
-        summary_file = cfg.reports_dir / "summary_comparison.json"
+        runtime_summary = getattr(cfg, "runtime_reports_dir", cfg.reports_dir) / "summary_comparison.json"
+        summary_file = runtime_summary if runtime_summary.exists() else (cfg.reports_dir / "summary_comparison.json")
         if not summary_file.exists():
             return {"available": False, "message": "Chưa chạy thực nghiệm benchmark."}
         data = json.loads(summary_file.read_text(encoding="utf-8"))
