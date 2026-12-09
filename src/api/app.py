@@ -33,6 +33,7 @@ from src.schemas import (
     CompareRequest,
     CompareResponse,
     EvalTask,
+    EvidenceSnippet,
     RawDocument,
     RetrievedChunk,
     SurveySubmission,
@@ -192,23 +193,43 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         }
 
     def _build_custom_context(
-        source_text: str,
+        source_documents: list | None,
+        source_text: str | None,
         source_title: str | None,
         state_obj: AppState,
     ) -> tuple[CorpusIndex, VerificationWorkflow]:
-        cleaned = source_text.strip()
-        if len(cleaned) < 20:
+        raw_docs: list[RawDocument] = []
+        if source_documents:
+            for idx, doc in enumerate(source_documents, start=1):
+                cleaned = doc.content.strip()
+                if len(cleaned) >= 10:
+                    raw_docs.append(
+                        RawDocument(
+                            doc_id=f"USER{idx:02d}",
+                            title=doc.title.strip() or f"Tài liệu người dùng {idx}",
+                            category="Tài liệu người dùng",
+                            content=cleaned,
+                        )
+                    )
+        elif source_text and source_text.strip():
+            cleaned = source_text.strip()
+            raw_docs.append(
+                RawDocument(
+                    doc_id="USER01",
+                    title=(source_title or "").strip() or "Tài liệu người dùng nhập",
+                    category="Tài liệu người dùng",
+                    content=cleaned,
+                )
+            )
+
+        total_chars = sum(len(d.content) for d in raw_docs)
+        if not raw_docs or total_chars < 20:
             raise HTTPException(
                 status_code=400,
-                detail="Vui lòng nhập nội dung tài liệu tối thiểu 20 ký tự để tách đoạn và kiểm chứng.",
+                detail="Vui lòng tải lên hoặc dán nội dung tài liệu tối thiểu 20 ký tự để tách đoạn và kiểm chứng.",
             )
-        raw_doc = RawDocument(
-            doc_id="USER01",
-            title=(source_title or "").strip() or "Tài liệu người dùng nhập",
-            category="Tài liệu người dùng",
-            content=cleaned,
-        )
-        custom_index = CorpusIndex.from_raw_documents([raw_doc], settings=cfg)
+
+        custom_index = CorpusIndex.from_raw_documents(raw_docs, settings=cfg)
         custom_verifier = VerificationWorkflow(
             index=custom_index,
             settings=cfg,
@@ -243,16 +264,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/api/generate/compare", response_model=CompareResponse)
     def generate_compare(req: CompareRequest) -> CompareResponse:
         st = get_state()
-        use_custom = bool(req.source_text and req.source_text.strip())
+        use_custom = bool(
+            (req.source_documents and len(req.source_documents) > 0)
+            or (req.source_text and req.source_text.strip())
+        )
 
         if use_custom:
             custom_index, custom_verifier = _build_custom_context(
-                req.source_text or "", req.source_title, st
+                req.source_documents, req.source_text, req.source_title, st
             )
             matched_task = None
             target_index = custom_index
-            top_k_b = req.top_k_baseline or min(len(custom_index.chunks), cfg.baseline_top_k)
-            top_k_p = req.top_k_proposed or min(len(custom_index.chunks), max(cfg.proposed_top_k, 8))
+            top_k_b = req.top_k_baseline or min(len(custom_index.chunks), max(cfg.baseline_top_k, 5))
+            top_k_p = req.top_k_proposed or min(len(custom_index.chunks), max(cfg.proposed_top_k, 10))
             b_pipe = BaselineRAGPipeline(
                 index=custom_index, llm_client=st.llm_client, verifier=custom_verifier, settings=cfg
             )
@@ -285,6 +309,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             [b_res.retrieved_chunks, p_res.retrieved_chunks],
             [b_res.claims, p_res.claims],
         )
+        if use_custom:
+            for ch in target_index.chunks[:20]:
+                if ch.chunk_id not in ev_map:
+                    ev_map[ch.chunk_id] = EvidenceSnippet(
+                        chunk_id=ch.chunk_id,
+                        doc_id=ch.doc_id,
+                        doc_title=ch.doc_title,
+                        section_title=ch.section_title,
+                        text=ch.text,
+                        has_table=ch.has_table,
+                    )
 
         # Log interactive run
         log_line = {
@@ -308,10 +343,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/api/verify", response_model=VerifyResponse)
     def verify_custom_text(req: VerifyRequest) -> VerifyResponse:
         st = get_state()
-        use_custom = bool(req.source_text and req.source_text.strip())
+        use_custom = bool(
+            (req.source_documents and len(req.source_documents) > 0)
+            or (req.source_text and req.source_text.strip())
+        )
         if use_custom:
             target_index, target_verifier = _build_custom_context(
-                req.source_text or "", req.source_title, st
+                req.source_documents, req.source_text, req.source_title, st
             )
         else:
             target_index, target_verifier = st.index, st.verifier
@@ -327,7 +365,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if use_custom:
                 cand_rc = [
                     RetrievedChunk(chunk=ch, score=1.0, rank=idx + 1)
-                    for idx, ch in enumerate(target_index.chunks[:8])
+                    for idx, ch in enumerate(target_index.chunks[:12])
                 ]
             else:
                 cand_rc = st.proposed_pipe.retriever.retrieve(req.report_text, top_k=6)

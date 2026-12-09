@@ -184,6 +184,13 @@ class ReportResult(BaseModel):
     timestamp: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 
+class UserSourceDocument(BaseModel):
+    """User-supplied source document processed strictly in an isolated in-memory session."""
+
+    title: str = Field(default="Tài liệu người dùng", max_length=200)
+    content: str = Field(..., min_length=10, max_length=80000)
+
+
 class CompareRequest(BaseModel):
     """API request to run both Baseline and Proposed pipelines side-by-side."""
 
@@ -191,6 +198,7 @@ class CompareRequest(BaseModel):
     task_id: str | None = None
     source_text: str | None = Field(default=None, max_length=80000)
     source_title: str | None = Field(default=None, max_length=200)
+    source_documents: list[UserSourceDocument] | None = Field(default=None, max_length=10)
     top_k_baseline: int | None = Field(default=None, ge=1, le=12)
     top_k_proposed: int | None = Field(default=None, ge=1, le=12)
 
@@ -211,6 +219,7 @@ class VerifyRequest(BaseModel):
     candidate_chunk_ids: list[str] = Field(default_factory=list)
     source_text: str | None = Field(default=None, max_length=80000)
     source_title: str | None = Field(default=None, max_length=200)
+    source_documents: list[UserSourceDocument] | None = Field(default=None, max_length=10)
 
 
 class VerifyResponse(BaseModel):

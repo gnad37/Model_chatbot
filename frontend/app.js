@@ -1,13 +1,12 @@
 const state = {
-  tasks: [],
   scenarios: [],
   activeScenario: null,
   corpusDocs: [],
   corpusSelectedDocId: null,
+  uploadedDocs: [],
   evidenceMap: {},
   lastCompare: null,
   activeView: "proposed",
-  sourceMode: "custom",
   timers: {
     active: null,
     aSeconds: 0,
@@ -34,33 +33,6 @@ const SAMPLE_USER_DOC = {
 
 ## 3. Phân tích nút thắt và khuyến nghị
 Ở ngưỡng Peak 950 req/s, hệ thống đáp ứng tốt mục tiêu SLA độ trễ dưới 200 ms. Tuy nhiên khi lên 1240 req/s, kết nối Redis Cluster tăng độ trễ P95 lên 410 ms và tỷ lệ lỗi đạt 1.85%; kiến nghị nâng pool kết nối từ 64 lên 128 kết nối để ổn định dưới 150 ms.`,
-};
-
-const QUICK_DEMOS = [
-  {
-    taskId: "TASK_01",
-    query:
-      "Tổng hợp báo cáo kỹ thuật về hiệu năng các mô hình LLM cho tiếng Việt (Gemini 2.5 Flash, GPT-4o-mini, Llama 3.3 70B, Qwen2.5 7B, Vistral 7B) về độ chính xác VMLU, độ trung thực RAG, tốc độ sinh và chi phí.",
-  },
-  {
-    taskId: "TASK_02",
-    query:
-      "Phân tích ảnh hưởng của lượng tử hóa FP16, INT8, Q4_K_M và Q4_0 khi triển khai mô hình 7B trên GPU 6GB VRAM về bộ nhớ, độ trễ TTFT và tốc độ sinh.",
-  },
-  {
-    taskId: "TASK_04",
-    query:
-      "Đánh giá hiệu quả cải thiện của Hybrid Search (BM25 + Dense Vector với RRF k=60) so với Dense Vector đơn thuần và BM25 đơn thuần.",
-  },
-];
-
-const SANDBOX_PRESETS = {
-  accurate:
-    "Gemini 2.5 Flash đạt 86.4% độ chính xác VMLU và 91.2% độ trung thực RAG với độ trễ trung bình 640 ms và chi phí $0.15/1M tokens [DOC01_C02].",
-  unit_error:
-    "Gemini 2.5 Flash đạt độ trễ trung bình 640 giây và chi phí $9.99/1M tokens trên tập benchmark tiếng Việt [DOC01_C02].",
-  bad_cite:
-    "Gemini 2.5 Flash đạt 86.4% độ chính xác VMLU và 91.2% độ trung thực RAG [DOC02_C02].",
 };
 
 const METRIC_LABELS = {
@@ -262,57 +234,70 @@ function applyViewMode() {
   }
 }
 
-async function loadTasks() {
-  try {
-    state.tasks = await fetchJson("/api/tasks");
-    const select = document.getElementById("task-select");
-    if (!select) return;
-    state.tasks.forEach((t) => {
-      const opt = document.createElement("option");
-      opt.value = t.task_id;
-      opt.textContent = `${t.task_id} (${t.report_type}) — ${t.query.slice(0, 68)}...`;
-      select.appendChild(opt);
+function collectUserSourceDocuments() {
+  const docs = state.uploadedDocs.map((d) => ({
+    title: d.title || d.filename,
+    content: d.text,
+  }));
+  const pasted = document.getElementById("custom-source-text").value.trim();
+  const pastedTitle = document.getElementById("custom-source-title").value.trim();
+  if (pasted.length >= 10) {
+    docs.push({
+      title: pastedTitle || "Văn bản dán trực tiếp",
+      content: pasted,
     });
-    select.addEventListener("change", () => {
-      const found = state.tasks.find((t) => t.task_id === select.value);
-      if (found) {
-        document.getElementById("query-input").value = found.query;
-      }
-      document.querySelectorAll(".demo-chip").forEach((c) => c.classList.remove("active"));
-    });
-  } catch (err) {
-    console.error("Failed loading tasks:", err);
   }
+  return docs;
 }
 
-function updateCustomSourceMeta(extraText) {
+function updateCustomSourceMeta(statusOverride) {
   const metaEl = document.getElementById("custom-source-meta");
-  const textEl = document.getElementById("custom-source-text");
-  if (!metaEl || !textEl) return;
-  if (extraText) {
-    metaEl.textContent = extraText;
+  if (!metaEl) return;
+  if (statusOverride) {
+    metaEl.textContent = statusOverride;
     return;
   }
-  const len = textEl.value.trim().length;
-  metaEl.textContent = len ? `Đã nhập ${len.toLocaleString("vi-VN")} ký tự` : "Chưa nhập nội dung";
+  const docs = collectUserSourceDocuments();
+  if (!docs.length) {
+    metaEl.textContent = "Chưa có tài liệu";
+    return;
+  }
+  const totalChars = docs.reduce((acc, d) => acc + d.content.length, 0);
+  metaEl.textContent = `${docs.length} tài liệu sẵn sàng (${totalChars.toLocaleString("vi-VN")} ký tự)`;
 }
 
-function setSourceMode(mode) {
-  state.sourceMode = mode === "corpus" ? "corpus" : "custom";
-  document.querySelectorAll(".source-mode-btn").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.sourceMode === state.sourceMode);
+function renderAttachedFiles() {
+  const box = document.getElementById("attached-files-list");
+  if (!box) return;
+  if (!state.uploadedDocs.length) {
+    box.classList.add("hidden");
+    box.innerHTML = "";
+    return;
+  }
+  box.classList.remove("hidden");
+  box.innerHTML = state.uploadedDocs
+    .map(
+      (doc, idx) => `
+      <div class="attached-file-chip">
+        <span class="attached-file-id">USER${String(idx + 1).padStart(2, "0")}</span>
+        <span>${esc(doc.filename)} (${Number(doc.charCount || doc.text.length).toLocaleString("vi-VN")} ký tự)</span>
+        <button type="button" class="attached-file-remove" data-remove-idx="${idx}" title="Gỡ tài liệu này">✕</button>
+      </div>
+    `
+    )
+    .join("");
+
+  box.querySelectorAll(".attached-file-remove").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const idx = Number(btn.dataset.removeIdx);
+      state.uploadedDocs.splice(idx, 1);
+      renderAttachedFiles();
+      updateCustomSourceMeta();
+    });
   });
-  const customPanel = document.getElementById("source-panel-custom");
-  const corpusPanel = document.getElementById("source-panel-corpus");
-  if (customPanel) customPanel.classList.toggle("hidden", state.sourceMode !== "custom");
-  if (corpusPanel) corpusPanel.classList.toggle("hidden", state.sourceMode !== "corpus");
 }
 
 function initSourceInputs() {
-  document.querySelectorAll(".source-mode-btn").forEach((btn) => {
-    btn.addEventListener("click", () => setSourceMode(btn.dataset.sourceMode));
-  });
-
   const textArea = document.getElementById("custom-source-text");
   if (textArea) {
     textArea.addEventListener("input", () => updateCustomSourceMeta());
@@ -321,95 +306,66 @@ function initSourceInputs() {
   const fileInput = document.getElementById("custom-file-input");
   if (fileInput) {
     fileInput.addEventListener("change", async () => {
-      if (!fileInput.files || !fileInput.files.length) return;
-      const file = fileInput.files[0];
-      updateCustomSourceMeta(`⏳ Đang đọc tệp "${file.name}"...`);
-      try {
-        const fd = new FormData();
-        fd.append("file", file);
-        const res = await fetchJson("/api/extract-text", { method: "POST", body: fd });
-        document.getElementById("custom-source-title").value = res.title || "";
-        document.getElementById("custom-source-text").value = res.text || "";
-        updateCustomSourceMeta(
-          `✅ Đã nạp từ "${res.filename}" (${Number(res.char_count || 0).toLocaleString("vi-VN")} ký tự)`
-        );
-        const queryEl = document.getElementById("query-input");
-        if (queryEl && !queryEl.value.trim()) {
-          queryEl.value = `Tổng hợp báo cáo kỹ thuật chi tiết (các thông số chính, bảng số liệu và khuyến nghị) từ tài liệu "${res.title || res.filename}".`;
+      const files = Array.from(fileInput.files || []);
+      if (!files.length) return;
+      for (const file of files) {
+        if (state.uploadedDocs.length >= 10) {
+          updateCustomSourceMeta("⚠ Tối đa 10 tệp cùng lúc trong 1 phiên.");
+          break;
         }
-      } catch (err) {
-        updateCustomSourceMeta(`❌ ${err.message}`);
-      } finally {
-        fileInput.value = "";
+        updateCustomSourceMeta(`⏳ Đang đọc tệp "${file.name}"...`);
+        try {
+          const fd = new FormData();
+          fd.append("file", file);
+          const res = await fetchJson("/api/extract-text", { method: "POST", body: fd });
+          state.uploadedDocs.push({
+            filename: res.filename || file.name,
+            title: res.title || file.name,
+            text: res.text || "",
+            charCount: res.char_count || (res.text || "").length,
+          });
+          renderAttachedFiles();
+          const queryEl = document.getElementById("query-input");
+          if (queryEl && !queryEl.value.trim()) {
+            queryEl.value = `Tổng hợp báo cáo kỹ thuật chi tiết (các thông số chính, bảng số liệu và khuyến nghị) từ tài liệu "${res.title || file.name}".`;
+          }
+        } catch (err) {
+          updateCustomSourceMeta(`❌ Lỗi đọc "${file.name}": ${err.message}`);
+          fileInput.value = "";
+          return;
+        }
       }
+      updateCustomSourceMeta();
+      fileInput.value = "";
     });
   }
 
   const btnSample = document.getElementById("btn-fill-sample-doc");
   if (btnSample) {
     btnSample.addEventListener("click", () => {
-      setSourceMode("custom");
       document.getElementById("custom-source-title").value = SAMPLE_USER_DOC.title;
       document.getElementById("custom-source-text").value = SAMPLE_USER_DOC.content;
       document.getElementById("query-input").value = SAMPLE_USER_DOC.query;
-      updateCustomSourceMeta(
-        `✅ Đã nạp tài liệu mẫu thử (${SAMPLE_USER_DOC.content.length.toLocaleString("vi-VN")} ký tự)`
-      );
+      updateCustomSourceMeta();
     });
   }
 
   const btnClear = document.getElementById("btn-clear-source");
   if (btnClear) {
     btnClear.addEventListener("click", () => {
+      state.uploadedDocs = [];
+      state.evidenceMap = {};
+      state.lastCompare = null;
+      renderAttachedFiles();
       document.getElementById("custom-source-title").value = "";
       document.getElementById("custom-source-text").value = "";
+      document.getElementById("evidence-subtitle").textContent =
+        "Chưa có tài liệu nào được xử lý. Các đoạn [USERxx_Cyy] từ tài liệu bạn đưa vào sẽ hiện tại đây.";
+      document.getElementById("evidence-panel").innerHTML =
+        '<div class="empty-state"><p>Khung này chỉ hiển thị các đoạn văn bản được tách từ <b>chính tài liệu bạn tải lên hoặc dán vào ở Bước 1</b>.</p></div>';
+      document.getElementById("evidence-count-badge").textContent = "0 đoạn";
       updateCustomSourceMeta();
     });
-  }
-}
-
-function initQuickDemos() {
-  document.querySelectorAll(".demo-chip").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      setSourceMode("corpus");
-      const idx = Number(btn.dataset.demoIndex);
-      const preset = QUICK_DEMOS[idx];
-      if (!preset) return;
-
-      document.querySelectorAll(".demo-chip").forEach((c) => c.classList.remove("active"));
-      btn.classList.add("active");
-
-      const taskObj = state.tasks.find((t) => t.task_id === preset.taskId);
-      const select = document.getElementById("task-select");
-      if (select) {
-        select.value = taskObj ? taskObj.task_id : "";
-      }
-      document.getElementById("query-input").value = taskObj ? taskObj.query : preset.query;
-      runCompare();
-    });
-  });
-}
-
-async function preloadInitialEvidence() {
-  const panel = document.getElementById("evidence-panel");
-  const subtitle = document.getElementById("evidence-subtitle");
-  try {
-    const data = await fetchJson("/api/corpus/DOC01");
-    const map = {};
-    (data.chunks || []).forEach((c) => {
-      map[c.chunk_id] = c;
-    });
-    state.evidenceMap = map;
-    if (subtitle) {
-      subtitle.textContent =
-        "Đang hiển thị trích đoạn xem trước từ DOC01. Bấm mã [DOCxx_Cyy] bất kỳ để cuộn tới đoạn nguồn.";
-    }
-    renderEvidencePanel(panel, map);
-  } catch {
-    if (panel) {
-      panel.innerHTML =
-        '<div class="empty-state"><p>Bấm "Thử nhanh 1 chạm" hoặc nhập yêu cầu để xem tài liệu đối chiếu.</p></div>';
-    }
   }
 }
 
@@ -485,30 +441,10 @@ function renderEvidencePanel(containerEl, evidenceMap) {
     .join("");
 }
 
-async function highlightEvidence(chunkId) {
+function highlightEvidence(chunkId) {
   const panel = document.getElementById("evidence-panel");
   if (!panel) return;
-  let el = panel.querySelector(`[data-evidence-id="${CSS.escape(chunkId)}"]`);
-
-  // If clicked chunk isn't currently loaded in evidencePanel, fetch its document dynamically!
-  if (!el) {
-    const docMatch = /^([A-Za-z]{2,12}\d+)_C\d+$/i.exec(chunkId);
-    if (docMatch) {
-      const docId = docMatch[1].toUpperCase();
-      try {
-        const data = await fetchJson(`/api/corpus/${encodeURIComponent(docId)}`);
-        const merged = { ...state.evidenceMap };
-        (data.chunks || []).forEach((c) => {
-          merged[c.chunk_id] = c;
-        });
-        state.evidenceMap = merged;
-        renderEvidencePanel(panel, merged);
-        el = panel.querySelector(`[data-evidence-id="${CSS.escape(chunkId)}"]`);
-      } catch {
-        // Ignore if unknown docId (e.g., fabricated G5 citation)
-      }
-    }
-  }
+  const el = panel.querySelector(`[data-evidence-id="${CSS.escape(chunkId)}"]`);
 
   panel.querySelectorAll(".evidence-item").forEach((item) => item.classList.remove("evidence-highlight"));
   if (el) {
@@ -517,7 +453,7 @@ async function highlightEvidence(chunkId) {
   } else {
     const statusLine = document.getElementById("compare-status");
     if (statusLine) {
-      statusLine.textContent = `⚠ Không tìm thấy đoạn nguồn [${chunkId}] trong tài liệu đối chiếu hiện tại (dấu hiệu lỗi trích dẫn ảo G5).`;
+      statusLine.textContent = `⚠ Không tìm thấy đoạn nguồn [${chunkId}] trong tài liệu bạn vừa đưa vào (dấu hiệu lỗi trích dẫn ảo G5).`;
     }
   }
 }
@@ -583,15 +519,14 @@ function renderClaims(containerEl, claims) {
 
 async function runCompare() {
   const query = document.getElementById("query-input").value.trim();
-  const taskId = document.getElementById("task-select").value || null;
-  const sourceText = document.getElementById("custom-source-text").value.trim();
-  const sourceTitle = document.getElementById("custom-source-title").value.trim();
   const statusEl = document.getElementById("compare-status");
   const btn = document.getElementById("btn-compare");
+  const sourceDocs = collectUserSourceDocuments();
+  const totalChars = sourceDocs.reduce((acc, d) => acc + d.content.length, 0);
 
-  if (state.sourceMode === "custom" && sourceText.length < 20) {
+  if (!sourceDocs.length || totalChars < 20) {
     statusEl.textContent =
-      "⚠ Ở chế độ 'Tài liệu của bạn', hãy dán tài liệu nguồn (ít nhất 20 ký tự), tải tệp lên, hoặc bấm 'Nạp nhanh 1 tài liệu mẫu'.";
+      "⚠ Vui lòng tải lên ít nhất 1 tệp (.txt, .md, .pdf, .docx), dán văn bản vào Bước 1 (tối thiểu 20 ký tự), hoặc bấm 'Nạp thử 1 tài liệu mẫu'.";
     return;
   }
 
@@ -602,27 +537,16 @@ async function runCompare() {
 
   btn.disabled = true;
   btn.textContent = "⏳ Đang sinh & kiểm chứng...";
-  statusEl.textContent =
-    state.sourceMode === "custom"
-      ? "Đang tách đoạn tài liệu của bạn, tạo báo cáo và chạy 4 lớp đối chiếu tự động..."
-      : "Đang truy xuất từ kho 20 tài liệu, tạo báo cáo và chạy 4 lớp đối chiếu tự động...";
+  statusEl.textContent = `Đang xử lý ${sourceDocs.length} tài liệu bạn cung cấp, viết báo cáo và đối chiếu 4 lớp tự động...`;
 
   try {
-    const payload =
-      state.sourceMode === "custom"
-        ? { query, source_text: sourceText, source_title: sourceTitle || null }
-        : { query, task_id: taskId };
-
     const data = await fetchJson("/api/generate/compare", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ query, source_documents: sourceDocs }),
     });
     state.lastCompare = data;
-    state.evidenceMap =
-      state.sourceMode === "custom"
-        ? data.evidence_map || {}
-        : { ...state.evidenceMap, ...(data.evidence_map || {}) };
+    state.evidenceMap = data.evidence_map || {};
 
     // Proposed
     const p = data.proposed;
@@ -650,12 +574,10 @@ async function runCompare() {
 
     // Evidence panel
     document.getElementById("evidence-subtitle").textContent =
-      state.sourceMode === "custom"
-        ? "Tài liệu bạn vừa nhập đã được tách thành các đoạn [USER01_Cyy]. Bấm mã trích dẫn để đối chiếu."
-        : "Hiển thị các đoạn tài liệu đã truy xuất để đối chiếu báo cáo vừa tạo.";
+      `Hiển thị ${Object.keys(state.evidenceMap).length} đoạn được tách từ ${sourceDocs.length} tài liệu bạn cung cấp. Bấm mã [USERxx_Cyy] để đối chiếu.`;
     renderEvidencePanel(document.getElementById("evidence-panel"), data.evidence_map);
 
-    statusEl.textContent = `✅ Hoàn tất! Đề xuất đạt ${pct(p.metrics?.overall_score)} (so với AI thường ${pct(b.metrics?.overall_score)}). Bấm vào mã trích dẫn để xem đúng đoạn nguồn.`;
+    statusEl.textContent = `✅ Hoàn tất trên ${sourceDocs.length} tài liệu của bạn! Đề xuất đạt ${pct(p.metrics?.overall_score)} (so với AI thường ${pct(b.metrics?.overall_score)}).`;
   } catch (err) {
     statusEl.textContent = `❌ Lỗi khi chạy: ${err.message}`;
   } finally {
@@ -664,12 +586,20 @@ async function runCompare() {
   }
 }
 
-async function runSandboxVerify(forceCorpus = false) {
+async function runSandboxVerify() {
   const text = document.getElementById("sandbox-text").value.trim();
   const out = document.getElementById("sandbox-result");
   const btn = document.getElementById("btn-verify-sandbox");
+  const sourceDocs = collectUserSourceDocuments();
+  const totalChars = sourceDocs.reduce((acc, d) => acc + d.content.length, 0);
+
+  if (!sourceDocs.length || totalChars < 20) {
+    out.innerHTML =
+      '<div class="alert alert-warning">⚠ Chưa có tài liệu gốc ở Bước 1 để đối chiếu. Hãy tải tệp, dán văn bản hoặc bấm <b>🧪 Thử phát hiện lỗi sai đơn vị</b>.</div>';
+    return;
+  }
   if (text.length < 5) {
-    out.innerHTML = '<div class="empty-state"><p>Vui lòng nhập ít nhất 5 ký tự hoặc chọn 1 mẫu lỗi ở trên.</p></div>';
+    out.innerHTML = '<div class="empty-state"><p>Vui lòng nhập ít nhất 5 ký tự để kiểm chứng.</p></div>';
     return;
   }
 
@@ -678,34 +608,20 @@ async function runSandboxVerify(forceCorpus = false) {
   out.innerHTML = "";
 
   try {
-    const citesBuiltInDoc = /\bDOC\d+_C\d+\b/i.test(text);
-    const customSource = document.getElementById("custom-source-text").value.trim();
-    const customTitle = document.getElementById("custom-source-title").value.trim();
-    const useCustom = !forceCorpus && state.sourceMode === "custom" && customSource.length >= 20 && !citesBuiltInDoc;
-
-    const candidateIds = Array.from(
-      new Set([...(useCustom ? [] : Object.keys(state.evidenceMap)), ...extractCitedChunkIds(text)])
-    );
-    const payload = {
-      report_text: text,
-      candidate_chunk_ids: candidateIds,
-    };
-    if (useCustom) {
-      payload.source_text = customSource;
-      payload.source_title = customTitle || null;
-    }
-
     const res = await fetchJson("/api/verify", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        report_text: text,
+        source_documents: sourceDocs,
+        candidate_chunk_ids: extractCitedChunkIds(text),
+      }),
     });
     if (res.evidence_map) {
-      state.evidenceMap = useCustom ? res.evidence_map : { ...state.evidenceMap, ...res.evidence_map };
+      state.evidenceMap = res.evidence_map;
       renderEvidencePanel(document.getElementById("evidence-panel"), state.evidenceMap);
-      document.getElementById("evidence-subtitle").textContent = useCustom
-        ? "Đang đối chiếu câu kiểm chứng với tài liệu bạn vừa nhập."
-        : "Đã cập nhật các đoạn nguồn liên quan đến câu kiểm chứng Sandbox.";
+      document.getElementById("evidence-subtitle").textContent =
+        "Đang đối chiếu câu kiểm chứng với tài liệu bạn vừa nhập ở Bước 1.";
     }
     renderClaims(out, res.claims);
   } catch (err) {
@@ -717,16 +633,47 @@ async function runSandboxVerify(forceCorpus = false) {
 }
 
 function initSandbox() {
-  document.querySelectorAll(".preset-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const key = btn.dataset.preset;
-      if (SANDBOX_PRESETS[key]) {
-        document.getElementById("sandbox-text").value = SANDBOX_PRESETS[key];
-        runSandboxVerify(true);
+  const btnFromReport = document.getElementById("btn-sandbox-from-report");
+  if (btnFromReport) {
+    btnFromReport.addEventListener("click", () => {
+      const claims = state.lastCompare?.proposed?.claims || [];
+      if (!claims.length) {
+        document.getElementById("sandbox-result").innerHTML =
+          '<div class="alert alert-warning">Hãy chạy <b>Tạo &amp; Kiểm chứng</b> ở Bước 2 trước, hoặc bấm nút <b>🧪 Thử phát hiện lỗi sai đơn vị</b>.</div>';
+        return;
       }
+      document.getElementById("sandbox-text").value = claims[0].text;
+      runSandboxVerify();
     });
-  });
-  document.getElementById("btn-verify-sandbox").addEventListener("click", () => runSandboxVerify(false));
+  }
+
+  const btnDemoError = document.getElementById("btn-sandbox-demo-error");
+  if (btnDemoError) {
+    btnDemoError.addEventListener("click", () => {
+      const sourceDocs = collectUserSourceDocuments();
+      if (!sourceDocs.length) {
+        document.getElementById("custom-source-title").value = SAMPLE_USER_DOC.title;
+        document.getElementById("custom-source-text").value = SAMPLE_USER_DOC.content;
+        if (!document.getElementById("query-input").value.trim()) {
+          document.getElementById("query-input").value = SAMPLE_USER_DOC.query;
+        }
+        updateCustomSourceMeta();
+      }
+      const hasOnlySample =
+        document.getElementById("custom-source-text").value.trim() === SAMPLE_USER_DOC.content.trim() &&
+        !state.uploadedDocs.length;
+      if (hasOnlySample) {
+        document.getElementById("sandbox-text").value =
+          "Hệ thống PaymentCore có độ trễ P95 là 145 giây và tỷ lệ lỗi 9.9% ở mức Peak [USER01_C02].";
+      } else {
+        document.getElementById("sandbox-text").value =
+          "Hệ thống xử lý đạt độ trễ 999 giây với chi phí 500% [USER01_C01].";
+      }
+      runSandboxVerify();
+    });
+  }
+
+  document.getElementById("btn-verify-sandbox").addEventListener("click", runSandboxVerify);
 }
 
 // =========================================================================
@@ -1263,7 +1210,6 @@ document.addEventListener("DOMContentLoaded", () => {
   initViewSwitcher();
   applyViewMode();
   initSourceInputs();
-  initQuickDemos();
   initSandbox();
   initSurvey();
   initCorpusTab();
@@ -1272,8 +1218,6 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("btn-compare").addEventListener("click", runCompare);
 
   loadHealth();
-  loadTasks();
-  preloadInitialEvidence();
   loadScenarios();
   loadCorpusList();
   loadExperimentSummary();

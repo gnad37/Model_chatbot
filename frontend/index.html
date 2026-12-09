@@ -36,7 +36,7 @@
       <span class="tab-num">2</span> Khảo sát Đánh giá (A/B)
     </button>
     <button class="tab-btn" data-tab="tab-corpus" type="button">
-      <span class="tab-num">3</span> Kho Tài liệu Gốc
+      <span class="tab-num">3</span> Bộ dữ liệu Benchmark
     </button>
     <button class="tab-btn" data-tab="tab-dashboard" type="button">
       <span class="tab-num">4</span> Kết quả Thực nghiệm
@@ -55,22 +55,22 @@
           <div class="guide-step">
             <span class="step-badge">1</span>
             <div>
-              <strong>Nhập hoặc tải tài liệu của bạn</strong>
-              <p>Dán văn bản, tải tệp <code>.txt</code>, <code>.md</code>, <code>.pdf</code>, <code>.docx</code> hoặc chọn kho 20 tài liệu mẫu.</p>
+              <strong>Đưa tài liệu của bạn vào</strong>
+              <p>Tải lên 1 hoặc nhiều tệp (<code>.txt</code>, <code>.md</code>, <code>.pdf</code>, <code>.docx</code>) hoặc dán trực tiếp nội dung vào khung bên dưới.</p>
             </div>
           </div>
           <div class="guide-step">
             <span class="step-badge">2</span>
             <div>
-              <strong>Nhập yêu cầu &amp; Chạy kiểm chứng</strong>
-              <p>Yêu cầu viết báo cáo mong muốn rồi bấm <strong>Tạo &amp; Kiểm chứng</strong> để AI đối chiếu 4 lớp.</p>
+              <strong>Yêu cầu viết &amp; Chạy kiểm chứng</strong>
+              <p>Nhập yêu cầu báo cáo rồi bấm <strong>Tạo &amp; Kiểm chứng</strong> — AI chỉ viết và kiểm tra chéo trên chính tài liệu của bạn.</p>
             </div>
           </div>
           <div class="guide-step">
             <span class="step-badge">3</span>
             <div>
-              <strong>Xem nhãn màu &amp; Nguồn gốc</strong>
-              <p>Bấm mã <code class="inline-chip">[USER01_C01]</code> hoặc <code class="inline-chip">[DOCxx_Cyy]</code> để nhảy tới đúng đoạn gốc bên phải.</p>
+              <strong>Xem nhãn kiểm chứng &amp; Nguồn gốc</strong>
+              <p>Bấm mã <code class="inline-chip">[USER01_C01]</code> ở từng câu để cuộn tới đúng đoạn tài liệu gốc của bạn bên cột phải.</p>
             </div>
           </div>
         </div>
@@ -78,37 +78,32 @@
 
       <div class="card control-card">
         <div class="source-mode-bar">
-          <span class="step-section-label">Bước 1 — Nguồn tài liệu để viết &amp; kiểm chứng:</span>
-          <div class="source-mode-switch" role="group" aria-label="Chọn nguồn tài liệu đầu vào">
-            <button type="button" class="source-mode-btn active" data-source-mode="custom">
-              📄 Nhập / Tải tài liệu của bạn
-            </button>
-            <button type="button" class="source-mode-btn" data-source-mode="corpus">
-              📚 Dùng kho 20 tài liệu mẫu (Benchmark)
-            </button>
-          </div>
+          <span class="step-section-label">Bước 1 — Tài liệu nguồn của bạn (Cô lập hoàn toàn):</span>
+          <span class="isolation-note">🔒 Chỉ viết &amp; kiểm chứng trên chính tài liệu bạn nhập/tải lên — không trộn dữ liệu mẫu cũ</span>
         </div>
 
         <div id="source-panel-custom" class="source-subpanel">
           <div class="custom-source-toolbar">
             <div class="custom-source-actions">
               <label class="btn btn-outline btn-sm file-upload-btn" for="custom-file-input">
-                📎 Tải tệp (.txt, .md, .pdf, .docx)
+                📎 Tải 1 hoặc nhiều tệp (.txt, .md, .pdf, .docx)
               </label>
-              <input id="custom-file-input" type="file" accept=".txt,.md,.pdf,.docx" class="hidden" />
+              <input id="custom-file-input" type="file" accept=".txt,.md,.pdf,.docx" multiple class="hidden" />
               <button id="btn-fill-sample-doc" type="button" class="btn btn-outline btn-sm">
-                📋 Nạp nhanh 1 tài liệu mẫu
+                📋 Nạp thử 1 tài liệu mẫu
               </button>
               <button id="btn-clear-source" type="button" class="btn btn-outline btn-sm">
-                🗑️ Xóa
+                🗑️ Xóa tất cả
               </button>
             </div>
-            <span id="custom-source-meta" class="muted-small">Chưa nhập nội dung</span>
+            <span id="custom-source-meta" class="muted-small">Chưa có tài liệu</span>
           </div>
+
+          <div id="attached-files-list" class="attached-files-list hidden"></div>
 
           <div class="custom-source-grid">
             <div class="field-group">
-              <label for="custom-source-title">Tiêu đề tài liệu (không bắt buộc)</label>
+              <label for="custom-source-title">Tiêu đề văn bản dán thêm (không bắt buộc)</label>
               <input
                 id="custom-source-title"
                 type="text"
@@ -116,37 +111,13 @@
               />
             </div>
             <div class="field-group">
-              <label for="custom-source-text">Nội dung tài liệu gốc (dán văn bản, số liệu, bảng hoặc tải tệp ở trên)</label>
+              <label for="custom-source-text">Dán nội dung tài liệu / ghi chú kỹ thuật (có thể dùng cùng các tệp đã tải ở trên)</label>
               <textarea
                 id="custom-source-text"
                 rows="5"
-                placeholder="Dán tài liệu kỹ thuật, ghi chú thực nghiệm, bảng số liệu... vào đây để AI viết báo cáo tổng hợp và tự kiểm chứng độ trung thực với chính tài liệu này."
+                placeholder="Dán văn bản, số liệu thực nghiệm, bảng kết quả... vào đây (hoặc bấm tải tệp ở trên). AI sẽ chỉ căn cứ vào đúng tài liệu này để viết và tự kiểm chứng."
               ></textarea>
             </div>
-          </div>
-        </div>
-
-        <div id="source-panel-corpus" class="source-subpanel hidden">
-          <div class="demo-row">
-            <span class="demo-label">⚡ Thử nhanh 1 chạm (dữ liệu sẵn):</span>
-            <div class="demo-chips">
-              <button type="button" class="demo-chip" data-demo-index="0">
-                🤖 Hiệu năng LLM tiếng Việt
-              </button>
-              <button type="button" class="demo-chip" data-demo-index="1">
-                🎮 Lượng tử hóa 7B trên 6GB VRAM
-              </button>
-              <button type="button" class="demo-chip" data-demo-index="2">
-                🔎 Tìm kiếm Hybrid BM25 + RRF
-              </button>
-            </div>
-          </div>
-
-          <div class="field-group">
-            <label for="task-select">Hoặc chọn từ bộ 30 đề kiểm thử chuẩn (Benchmark)</label>
-            <select id="task-select">
-              <option value="">-- Tự nhập yêu cầu mới theo kho 20 tài liệu --</option>
-            </select>
           </div>
         </div>
 
@@ -159,7 +130,7 @@
               <textarea
                 id="query-input"
                 rows="2"
-                placeholder="Ví dụ: Tổng hợp các thông số hiệu năng chính, bảng kết quả và đề xuất tối ưu từ tài liệu trên..."
+                placeholder="Ví dụ: Tổng hợp các thông số hiệu năng chính, bảng số liệu và đề xuất tối ưu từ tài liệu trên..."
               ></textarea>
               <button id="btn-compare" type="button" class="btn btn-primary btn-cta">
                 ✨ Tạo &amp; Kiểm chứng
@@ -201,7 +172,7 @@
                 <div class="empty-state">
                   <div class="empty-icon">📝</div>
                   <strong>Chưa có báo cáo nào được tạo</strong>
-                  <p>Hãy bấm một nút <b>"Thử nhanh 1 chạm"</b> ở trên hoặc nhập yêu cầu rồi nhấn <b>Tạo &amp; Kiểm chứng</b>.</p>
+                  <p>Hãy tải tệp hoặc dán tài liệu của bạn ở <b>Bước 1</b> (hoặc bấm <b>Nạp thử 1 tài liệu mẫu</b>), nhập yêu cầu ở <b>Bước 2</b> rồi nhấn <b>Tạo &amp; Kiểm chứng</b>.</p>
                 </div>
               </div>
               <details class="raw-md-box">
@@ -238,18 +209,15 @@
               <div>
                 <h3>🧪 Thử sửa lỗi trực tiếp (Sandbox kiểm chứng)</h3>
                 <p class="card-sub">
-                  Chọn nhanh một tình huống mẫu hoặc tự sửa câu bên dưới để xem hệ thống phát hiện sai lệch theo thời gian thực.
+                  Kiểm tra nhanh 1 câu bất kỳ dựa trên chính tài liệu bạn đã đưa vào ở Bước 1 (thử đổi đơn vị hoặc số liệu để xem hệ thống bắt lỗi).
                 </p>
               </div>
               <div class="sandbox-presets">
-                <button type="button" class="preset-btn preset-ok" data-preset="accurate">
-                  ✓ Câu chuẩn xác
+                <button id="btn-sandbox-from-report" type="button" class="preset-btn preset-ok">
+                  📋 Lấy 1 câu từ báo cáo vừa tạo
                 </button>
-                <button type="button" class="preset-btn preset-warn" data-preset="unit_error">
-                  ⚠ Lỗi sai đơn vị / số liệu
-                </button>
-                <button type="button" class="preset-btn preset-err" data-preset="bad_cite">
-                  ✕ Lỗi trích nhầm nguồn
+                <button id="btn-sandbox-demo-error" type="button" class="preset-btn preset-err">
+                  🧪 Thử phát hiện lỗi sai đơn vị
                 </button>
               </div>
             </div>
@@ -257,7 +225,7 @@
               <textarea
                 id="sandbox-text"
                 rows="3"
-                placeholder="Nhập 1–2 câu báo cáo kèm mã [DOCxx_Cyy] để kiểm tra đối chiếu..."
+                placeholder="Nhập 1–2 câu báo cáo kèm mã [USER01_C01] để đối chiếu trực tiếp với tài liệu bạn đã nhập..."
               ></textarea>
               <button id="btn-verify-sandbox" type="button" class="btn btn-secondary">
                 🔍 Kiểm chứng câu này
@@ -273,12 +241,14 @@
             <div class="card-header">
               <div>
                 <h3>📚 Tài liệu nguồn đối chiếu</h3>
-                <p id="evidence-subtitle" class="card-sub">Đang hiển thị trích đoạn xem trước từ DOC01.</p>
+                <p id="evidence-subtitle" class="card-sub">Chưa có tài liệu nào được xử lý. Các đoạn [USERxx_Cyy] từ tài liệu bạn đưa vào sẽ hiện tại đây.</p>
               </div>
               <span id="evidence-count-badge" class="badge badge-neutral">0 đoạn</span>
             </div>
             <div id="evidence-panel" class="evidence-list">
-              <div class="empty-state"><p>Đang tải trích đoạn tài liệu mẫu...</p></div>
+              <div class="empty-state">
+                <p>Khung này chỉ hiển thị các đoạn văn bản được tách từ <b>chính tài liệu bạn tải lên hoặc dán vào ở Bước 1</b>.</p>
+              </div>
             </div>
           </div>
         </aside>
@@ -464,9 +434,9 @@
     <section id="tab-corpus" class="tab-panel">
       <div class="card corpus-toolbar">
         <div class="corpus-toolbar-left">
-          <h3>📁 Kho Tài liệu Kỹ thuật (Nguồn chuẩn đối chiếu)</h3>
+          <h3>📊 Bộ dữ liệu Benchmark (20 tài liệu phục vụ Thực nghiệm)</h3>
           <p class="card-sub">
-            Mỗi tài liệu được băm thành các đoạn nhỏ mang mã định danh duy nhất <code>[DOCxx_Cyy]</code> để trích dẫn và truy xuất chính xác.
+            Đây là bộ đề thi chuẩn dùng riêng cho <strong>Khảo sát A/B (Tab 2)</strong> và <strong>Đo lường Thực nghiệm (Tab 4)</strong> của đề tài Nhóm 16 — <em>hoàn toàn tách biệt, không trộn vào tài liệu người dùng tại Tab 1</em>.
           </p>
         </div>
         <form id="upload-form" class="upload-row">

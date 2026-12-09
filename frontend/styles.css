@@ -381,6 +381,59 @@ body {
   box-shadow: var(--shadow-sm);
 }
 
+.isolation-note {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ok-text);
+  background: var(--ok-bg);
+  border: 1px solid var(--ok-border);
+  border-radius: 999px;
+  padding: 0.24rem 0.7rem;
+}
+
+.attached-files-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 0.7rem;
+}
+
+.attached-file-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  background: var(--surface-tint);
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  padding: 0.34rem 0.6rem;
+  font-size: 0.8rem;
+  color: var(--text);
+}
+
+.attached-file-id {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 700;
+  font-size: 0.74rem;
+  color: #1e40af;
+  background: #dbeafe;
+  padding: 0.08rem 0.35rem;
+  border-radius: 4px;
+}
+
+.attached-file-remove {
+  border: none;
+  background: transparent;
+  color: var(--err-text);
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0 0.2rem;
+  font-size: 0.85rem;
+}
+
+.attached-file-remove:hover {
+  opacity: 0.75;
+}
+
 .source-subpanel {
   margin-bottom: 0.85rem;
   padding-bottom: 0.85rem;

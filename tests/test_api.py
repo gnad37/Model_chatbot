@@ -241,3 +241,33 @@ def test_custom_source_text_extract_compare_and_verify(tmp_path: Path):
     assert r_err.status_code == 200
     assert r_err.json()["claims"][0]["status"] == "ERROR"
     assert "G2_Unit_Mismatch" in r_err.json()["claims"][0]["error_codes"]
+
+    # 5. Multi-document isolation (USER01 + USER02): zero DOCxx leakage into evidence_map
+    multi_docs = [
+        {"title": "Tai lieu 1 - Network 2026", "content": "## 1. Network\nBang thong mang dat 100 Gbps voi do tre 12 ms."},
+        {"title": "Tai lieu 2 - Storage 2026", "content": "## 1. Storage\nToc do doc NVMe dat 7200 MB/s va IOPS 450000."},
+    ]
+    r_multi = client.post(
+        "/api/generate/compare",
+        json={
+            "query": "Tong hop bang thong mang va toc do doc NVMe nam 2026.",
+            "source_documents": multi_docs,
+        },
+    )
+    assert r_multi.status_code == 200
+    multi_ev_keys = list(r_multi.json()["evidence_map"].keys())
+    assert "USER01_C01" in multi_ev_keys
+    assert "USER02_C01" in multi_ev_keys
+    assert not any(k.startswith("DOC") for k in multi_ev_keys)
+
+    r_multi_ver = client.post(
+        "/api/verify",
+        json={
+            "report_text": "Toc do doc NVMe dat 7200 GB/s [USER02_C01].",
+            "source_documents": multi_docs,
+        },
+    )
+    assert r_multi_ver.status_code == 200
+    assert r_multi_ver.json()["claims"][0]["status"] == "ERROR"
+    assert "G2_Unit_Mismatch" in r_multi_ver.json()["claims"][0]["error_codes"]
+    assert len(client.get("/api/corpus").json()["documents"]) == base_doc_count
