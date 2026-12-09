@@ -81,8 +81,11 @@ def parse_report_claims(report_markdown: str) -> list[tuple[str, str]]:
         line_clean = re.sub(r"^[-*•]\s+", "", line)
         line_clean = re.sub(r"^\d+\.\s+", "", line_clean)
 
-        # Split paragraph into sentences safely (protecting decimals like 91.2% and v2.1)
-        parts = re.split(r"(?<=[.!?])\s+(?=[A-ZÀ-Ỹ\[0-9\-*])", line_clean)
+        # Split paragraph into sentences safely without detaching post-period [DOCxx_Cyy] tags
+        parts = re.split(
+            r"(?<=[.!?])\s+(?!\[\s*[A-Za-z]{2,8}\d+_C\d+)(?=[A-ZÀ-Ỹ\[0-9\-*])|(?<=\])\s+(?=[A-ZÀ-Ỹ0-9\-*])",
+            line_clean,
+        )
         for part in parts:
             s = part.strip()
             if len(s) >= 18:

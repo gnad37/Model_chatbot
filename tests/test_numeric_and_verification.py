@@ -84,3 +84,9 @@ def test_verification_workflow_catches_errors_and_verifies_truth(tmp_path: Path)
     assert claims_multi[0].citation_valid is True
     assert claims_multi[0].cited_ids == ["DOC02_C02", "DOC02_C01"]
     assert claims_multi[0].status == "VERIFIED"
+
+    # 7. Post-period citation tag must stay attached to the sentence
+    post_period_text = "Gemini 2.5 Flash đạt 86.4% VMLU, độ trung thực RAG 91.2% và chi phí $0.15/1M tokens. [DOC01_C02] Ngoài ra, GPT-4o-mini đạt 84.8% VMLU. [DOC01_C02]"
+    claims_pp, _ = verifier.verify_report(post_period_text)
+    assert len(claims_pp) == 2
+    assert all(cl.citation_valid and cl.cited_ids == ["DOC01_C02"] for cl in claims_pp)
