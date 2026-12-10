@@ -86,7 +86,8 @@ function esc(str) {
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 function pct(val) {
@@ -109,7 +110,7 @@ function linkifyCitations(text) {
     (_, group) => {
       const ids = group
         .split(",")
-        .map((id) => id.trim())
+        .map((id) => id.trim().replace(/[^A-Za-z0-9_]/g, ""))
         .filter(Boolean);
       return ids
         .map(
@@ -126,19 +127,31 @@ function extractCitedChunkIds(text) {
   const re = /([A-Za-z]{2,12}\d+_C\d+)/g;
   let m;
   while ((m = re.exec(text)) !== null) {
-    ids.add(m[1]);
+    ids.add(m[1].replace(/[^A-Za-z0-9_]/g, ""));
   }
   return Array.from(ids);
 }
 
-async function fetchJson(url, options = {}) {
+async function fetchJson(url, options = {}, attempt = 0) {
   const res = await fetch(url, options);
+  // Retry with exponential backoff when rate limited (HTTP 429).
+  if (res.status === 429 && attempt < 3) {
+    const retryHeader = Number(res.headers.get("Retry-After"));
+    const waitMs = Number.isFinite(retryHeader) && retryHeader > 0
+      ? Math.min(retryHeader * 1000, 8000)
+      : 1000 * 2 ** attempt;
+    await new Promise((r) => setTimeout(r, waitMs));
+    return fetchJson(url, options, attempt + 1);
+  }
   if (!res.ok) {
     const errText = await res.text();
     throw new Error(`HTTP ${res.status}: ${errText}`);
   }
   return res.json();
 }
+
+// Metrics that are durations (milliseconds), not ratios — never formatted as %.
+const MS_METRICS = new Set(["latency_ms"]);
 
 // =========================================================================
 // TABS & HEADER DRAWER
@@ -185,7 +198,11 @@ async function loadHealth() {
         <span class="tech-kv"><strong>Trạng thái:</strong> ${esc(h.status)}</span>
         <span class="tech-kv"><strong>Bộ sinh văn bản (LLM):</strong> ${esc(h.llm_provider)}</span>
         <span class="tech-kv"><strong>Bộ nhúng (Embedding):</strong> ${esc(h.embedding_backend)}</span>
-        <span class="tech-kv"><strong>Kiểm tra ngữ nghĩa (NLI):</strong> ${esc(h.nli_backend)}</span>
+        <span class="tech-kv"><strong>Kiểm tra ngữ nghĩa (NLI):</strong> ${esc(h.nli_backend)}${
+          String(h.nli_backend).toLowerCase().includes("heuristic")
+            ? ' <em style="opacity:.75">(heuristic — chưa phải mô hình NLI học sâu)</em>'
+            : ""
+        }</span>
         <span class="tech-kv"><strong>Kho dữ liệu:</strong> ${h.doc_count} tài liệu / ${h.chunk_count} đoạn</span>
         <span class="tech-kv"><strong>Phiếu khảo sát đã lưu:</strong> ${h.survey_count}</span>
       `;
@@ -839,8 +856,8 @@ async function submitSurvey() {
     participant_id: document.getElementById("survey-pid").value.trim() || "anon_reviewer",
     role_group: document.getElementById("survey-role").value,
     scenario_id: state.activeScenario.scenario_id,
-    shown_as_a: state.activeScenario.shown_as_a,
-    shown_as_b: state.activeScenario.shown_as_b,
+    // Opaque server-issued token; the A/B mapping is never exposed client-side.
+    session_id: state.activeScenario.session_id,
     mttv_a_seconds: Math.max(1, state.timers.aSeconds),
     mttv_b_seconds: Math.max(1, state.timers.bSeconds),
     claims_a: collectJudgments("a"),
@@ -1058,15 +1075,21 @@ function renderSummaryTable(rows) {
     <tbody>
       ${rows
         .map((r) => {
-          const isBadMetric = r.metric === "broken_citation_rate";
+          const isBadMetric = r.metric === "broken_citation_rate" || MS_METRICS.has(r.metric);
           const better = isBadMetric ? r.delta <= 0 : r.delta >= 0;
+          const isMs = MS_METRICS.has(r.metric);
+          // Duration metrics are shown in milliseconds; ratio metrics as %.
+          const cell = (v) => (isMs ? `${Math.round(Number(v) || 0)} ms` : pct(v));
+          const deltaCell = isMs
+            ? `${r.delta >= 0 ? "+" : ""}${Math.round(r.delta)} ms`
+            : `${r.delta >= 0 ? "+" : ""}${(r.delta * 100).toFixed(1)}%`;
           return `
             <tr>
               <td><strong>${esc(METRIC_LABELS[r.metric] || r.metric)}</strong></td>
-              <td>${pct(r.baseline_mean)}</td>
-              <td><strong>${pct(r.proposed_mean)}</strong></td>
+              <td>${cell(r.baseline_mean)}</td>
+              <td><strong>${cell(r.proposed_mean)}</strong></td>
               <td style="color:${better ? "var(--ok-text)" : "var(--err-text)"};font-weight:700;">
-                ${r.delta >= 0 ? "+" : ""}${(r.delta * 100).toFixed(1)}%
+                ${deltaCell}
               </td>
               <td>${r.relative_change_pct >= 0 ? "+" : ""}${Number(r.relative_change_pct || 0).toFixed(1)}%</td>
             </tr>

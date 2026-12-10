@@ -215,8 +215,8 @@ class CompareResponse(BaseModel):
 class VerifyRequest(BaseModel):
     """Standalone verification request for live reviewer sandbox."""
 
-    report_text: str = Field(..., min_length=5)
-    candidate_chunk_ids: list[str] = Field(default_factory=list)
+    report_text: str = Field(..., min_length=5, max_length=100_000)
+    candidate_chunk_ids: list[str] = Field(default_factory=list, max_length=50)
     source_text: str | None = Field(default=None, max_length=80000)
     source_title: str | None = Field(default=None, max_length=200)
     source_documents: list[UserSourceDocument] | None = Field(default=None, max_length=10)
@@ -270,10 +270,12 @@ class SurveySubmission(BaseModel):
     participant_id: str = Field(..., min_length=2, max_length=80)
     role_group: Literal["student_it_ai", "expert_reviewer"] = "student_it_ai"
     scenario_id: str
-    shown_as_a: Literal["baseline", "proposed"]
-    shown_as_b: Literal["baseline", "proposed"]
-    mttv_a_seconds: float = Field(..., ge=0.5, le=7200.0)
-    mttv_b_seconds: float = Field(..., ge=0.5, le=7200.0)
+    # Opaque server-issued session token from GET /api/survey/scenarios. The
+    # A/B assignment is derived from it server-side and is never trusted from
+    # the client, preserving blinding (pentest H-03).
+    session_id: str = Field(..., min_length=3, max_length=128)
+    mttv_a_seconds: float = Field(..., ge=0.5, le=1800.0)
+    mttv_b_seconds: float = Field(..., ge=0.5, le=1800.0)
     claims_a: list[SurveyClaimRating]
     claims_b: list[SurveyClaimRating]
     rubric_a: SurveyRubricScores

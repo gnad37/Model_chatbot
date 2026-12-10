@@ -84,6 +84,66 @@ class Settings(BaseSettings):
     nli_contra_err: float = 0.50
     numeric_tolerance: float = 0.01
 
+    # --- Security / hardening ---------------------------------------------
+    # Deployment stage. On "prod" the interactive API docs and the corpus
+    # upload endpoint are disabled (see pentest M-05, M-07).
+    env: str = "dev"  # dev | prod
+    # Expose /docs, /redoc, /openapi.json. Forced off when env == "prod".
+    expose_api_docs: bool = True
+    # Allow runtime corpus ingestion. Forced off when env == "prod" so the
+    # benchmark corpus used by Tabs 2/3/4 stays fixed and reproducible.
+    allow_corpus_upload: bool = True
+    # CORS allow-list (comma separated). "*" keeps the permissive default for
+    # local dev; set explicit origins in production (pentest L-07).
+    cors_allow_origins: str = "*"
+    # Comma-separated HTTP-level rate limits per client IP, each "name:max:window_seconds".
+    # Overridable via the RATE_LIMITS env var.
+    rate_limits: str = (
+        "compare:10:60,verify:20:60,experiment:3:3600,upload:5:3600,survey:30:60,default:60:60"
+    )
+    # Disable all rate limiting (e.g. for load tests). Keep False in production.
+    disable_rate_limit: bool = False
+    # Max uploaded file size in bytes for corpus / text extraction.
+    max_upload_bytes: int = 5 * 1024 * 1024
+    # Secret used to derive the hidden A/B survey assignment. MUST be set to a
+    # stable value in production so blinding survives serverless restarts; a
+    # weak built-in default is used otherwise (blinds casual inspection only).
+    survey_blind_secret: str = ""
+    # Salt for one-way IP hashing in survey audit records.
+    ip_hash_salt: str = "model-chatbot-ip-salt"
+    # Attach the proposed system's automated verification hints to survey
+    # claims. This is the measured treatment; set False for a stricter blind.
+    survey_reveal_verification_hints: bool = True
+    # Reject survey submissions whose per-version review time is implausibly
+    # short (bot / careless). 0 disables.
+    survey_min_mttv_seconds: float = 5.0
+
+    @property
+    def is_prod(self) -> bool:
+        return str(self.env).strip().lower() == "prod"
+
+    @property
+    def effective_blind_secret(self) -> str:
+        return self.survey_blind_secret or "insecure-default-blind-secret-set-SURVEY_BLIND_SECRET"
+
+    def parse_rate_limits(self) -> dict[str, tuple[int, float]]:
+        """Parse `rate_limits` into {bucket: (max_requests, window_seconds)}."""
+        out: dict[str, tuple[int, float]] = {}
+        for item in str(self.rate_limits).split(","):
+            item = item.strip()
+            if not item:
+                continue
+            parts = item.split(":")
+            if len(parts) != 3:
+                continue
+            name, mx, win = parts
+            try:
+                out[name.strip()] = (int(mx), float(win))
+            except ValueError:
+                continue
+        out.setdefault("default", (60, 60.0))
+        return out
+
     def ensure_directories(self) -> None:
         """Create writable runtime directories if missing (safe on read-only serverless hosts)."""
         for d in (
