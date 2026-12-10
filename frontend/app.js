@@ -1258,7 +1258,7 @@ function initDashboardActions() {
     const status = document.getElementById("benchmark-status");
     const btn = document.getElementById("btn-run-benchmark");
     const ok = window.confirm(
-      "Chạy nhanh 5 đề sẽ thay thế bảng kết quả và biểu đồ đang hiển thị (kể cả kết quả đầy đủ 30 đề). " +
+      "Chạy nhanh 5 đề sẽ thay thế bảng kết quả và biểu đồ đang hiển thị (kết quả chính thức đang là 10 đề chạy với Gemini). " +
         "Muốn lấy lại kết quả đầy đủ, chạy scripts/run_experiments.py.\n\nTiếp tục?"
     );
     if (!ok) return;
