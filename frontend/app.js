@@ -51,7 +51,10 @@ const METRIC_LABELS = {
   clarity_score: "Tính rõ ràng, mạch lạc",
   quality_score: "Điểm Chất lượng văn bản (Quality)",
   overall_score: "Điểm Tổng thể 3 trụ cột (Overall)",
+  latency_ms: "Độ trễ trung bình",
 };
+
+const HEADLINE_METRICS = new Set(["quality_score", "accuracy_score", "traceability_score", "overall_score"]);
 
 const ERROR_CODE_LABELS = {
   R1: "R1 — Truy xuất thiếu thông tin hoặc điểm tương đồng thấp",
@@ -70,10 +73,22 @@ const CHART_CAPTIONS = {
 };
 
 const STATUS_BADGE = {
-  VERIFIED: { cls: "badge-ok", label: "✓ Khớp nguồn gốc", cardCls: "verified" },
-  WARNING: { cls: "badge-warn", label: "⚠ Cần xem lại", cardCls: "warning" },
-  ERROR: { cls: "badge-err", label: "✕ Phát hiện sai lệch", cardCls: "error" },
+  VERIFIED: { cls: "status-ok", label: "Khớp nguồn", cardCls: "verified" },
+  WARNING: { cls: "status-warn", label: "Cần xem lại", cardCls: "warning" },
+  ERROR: { cls: "status-err", label: "Sai lệch", cardCls: "error" },
 };
+
+// kind: "busy" | "ok" | "warn" | "err" | undefined
+function setStatus(el, text, kind) {
+  if (!el) return;
+  el.textContent = text || "";
+  el.className = `status-line${kind ? ` is-${kind}` : ""}`;
+}
+
+function errorCodeLabel(code) {
+  const key = String(code || "").split("_")[0];
+  return ERROR_CODE_LABELS[key] || null;
+}
 
 const NLI_LABEL_VI = {
   entailment: "Ủng hộ / Khớp nghĩa",
@@ -181,7 +196,7 @@ function initTabs() {
     btnTech.addEventListener("click", () => {
       const isHidden = drawer.classList.toggle("hidden");
       btnTech.setAttribute("aria-expanded", String(!isHidden));
-      btnTech.textContent = isHidden ? "Thông tin kỹ thuật ▾" : "Thu gọn kỹ thuật ▴";
+      btnTech.textContent = isHidden ? "Cấu hình" : "Ẩn cấu hình";
     });
   }
 }
@@ -191,25 +206,23 @@ async function loadHealth() {
   const drawerContent = document.getElementById("tech-info-content");
   try {
     const h = await fetchJson("/api/health");
-    pill.className = "badge badge-ok";
-    pill.textContent = `● Sẵn sàng • ${h.doc_count} tài liệu (${h.chunk_count} đoạn)`;
+    pill.className = "health is-ok";
+    pill.textContent = `Sẵn sàng · ${h.doc_count} tài liệu, ${h.chunk_count} đoạn`;
     if (drawerContent) {
+      const nliNote = String(h.nli_backend).toLowerCase().includes("heuristic")
+        ? " (heuristic, chưa dùng mô hình NLI)"
+        : "";
       drawerContent.innerHTML = `
-        <span class="tech-kv"><strong>Trạng thái:</strong> ${esc(h.status)}</span>
-        <span class="tech-kv"><strong>Bộ sinh văn bản (LLM):</strong> ${esc(h.llm_provider)}</span>
-        <span class="tech-kv"><strong>Bộ nhúng (Embedding):</strong> ${esc(h.embedding_backend)}</span>
-        <span class="tech-kv"><strong>Kiểm tra ngữ nghĩa (NLI):</strong> ${esc(h.nli_backend)}${
-          String(h.nli_backend).toLowerCase().includes("heuristic")
-            ? ' <em style="opacity:.75">(heuristic — chưa phải mô hình NLI học sâu)</em>'
-            : ""
-        }</span>
-        <span class="tech-kv"><strong>Kho dữ liệu:</strong> ${h.doc_count} tài liệu / ${h.chunk_count} đoạn</span>
-        <span class="tech-kv"><strong>Phiếu khảo sát đã lưu:</strong> ${h.survey_count}</span>
+        <span class="tech-kv"><strong>LLM</strong><code>${esc(h.llm_provider)}</code></span>
+        <span class="tech-kv"><strong>Embedding</strong><code>${esc(h.embedding_backend)}</code></span>
+        <span class="tech-kv"><strong>NLI</strong><code>${esc(h.nli_backend)}</code>${esc(nliNote)}</span>
+        <span class="tech-kv"><strong>Benchmark</strong>${h.doc_count} tài liệu / ${h.chunk_count} đoạn</span>
+        <span class="tech-kv"><strong>Phiếu khảo sát</strong>${h.survey_count}</span>
       `;
     }
   } catch (err) {
-    pill.className = "badge badge-err";
-    pill.textContent = "✕ Lỗi kết nối máy chủ";
+    pill.className = "health is-err";
+    pill.textContent = "Không kết nối được máy chủ";
     if (drawerContent) {
       drawerContent.textContent = `Chi tiết lỗi: ${err.message}`;
     }
@@ -280,7 +293,7 @@ function updateCustomSourceMeta(statusOverride) {
     return;
   }
   const totalChars = docs.reduce((acc, d) => acc + d.content.length, 0);
-  metaEl.textContent = `${docs.length} tài liệu sẵn sàng (${totalChars.toLocaleString("vi-VN")} ký tự)`;
+  metaEl.textContent = `${docs.length} tài liệu · ${totalChars.toLocaleString("vi-VN")} ký tự`;
 }
 
 function renderAttachedFiles() {
@@ -297,8 +310,8 @@ function renderAttachedFiles() {
       (doc, idx) => `
       <div class="attached-file-chip">
         <span class="attached-file-id">USER${String(idx + 1).padStart(2, "0")}</span>
-        <span>${esc(doc.filename)} (${Number(doc.charCount || doc.text.length).toLocaleString("vi-VN")} ký tự)</span>
-        <button type="button" class="attached-file-remove" data-remove-idx="${idx}" title="Gỡ tài liệu này">✕</button>
+        <span>${esc(doc.filename)} <span class="muted-small">${Number(doc.charCount || doc.text.length).toLocaleString("vi-VN")} ký tự</span></span>
+        <button type="button" class="attached-file-remove" data-remove-idx="${idx}" title="Gỡ tài liệu này" aria-label="Gỡ ${esc(doc.filename)}">×</button>
       </div>
     `
     )
@@ -327,10 +340,10 @@ function initSourceInputs() {
       if (!files.length) return;
       for (const file of files) {
         if (state.uploadedDocs.length >= 10) {
-          updateCustomSourceMeta("⚠ Tối đa 10 tệp cùng lúc trong 1 phiên.");
+          updateCustomSourceMeta("Tối đa 10 tệp mỗi phiên.");
           break;
         }
-        updateCustomSourceMeta(`⏳ Đang đọc tệp "${file.name}"...`);
+        updateCustomSourceMeta(`Đang đọc “${file.name}”…`);
         try {
           const fd = new FormData();
           fd.append("file", file);
@@ -347,7 +360,7 @@ function initSourceInputs() {
             queryEl.value = `Tổng hợp báo cáo kỹ thuật chi tiết (các thông số chính, bảng số liệu và khuyến nghị) từ tài liệu "${res.title || file.name}".`;
           }
         } catch (err) {
-          updateCustomSourceMeta(`❌ Lỗi đọc "${file.name}": ${err.message}`);
+          updateCustomSourceMeta(`Không đọc được “${file.name}”: ${err.message}`);
           fileInput.value = "";
           return;
         }
@@ -377,9 +390,9 @@ function initSourceInputs() {
       document.getElementById("custom-source-title").value = "";
       document.getElementById("custom-source-text").value = "";
       document.getElementById("evidence-subtitle").textContent =
-        "Chưa có tài liệu nào được xử lý. Các đoạn [USERxx_Cyy] từ tài liệu bạn đưa vào sẽ hiện tại đây.";
+        "Các đoạn [USERxx_Cyy] tách từ tài liệu của bạn sẽ hiện ở đây.";
       document.getElementById("evidence-panel").innerHTML =
-        '<div class="empty-state"><p>Khung này chỉ hiển thị các đoạn văn bản được tách từ <b>chính tài liệu bạn tải lên hoặc dán vào ở Bước 1</b>.</p></div>';
+        '<div class="empty-state"><p>Bấm vào một mã trích dẫn trong báo cáo để nhảy tới đoạn tương ứng.</p></div>';
       document.getElementById("evidence-count-badge").textContent = "0 đoạn";
       updateCustomSourceMeta();
     });
@@ -440,7 +453,7 @@ function renderEvidencePanel(containerEl, evidenceMap) {
     badge.textContent = `${entries.length} đoạn`;
   }
   if (!entries.length) {
-    containerEl.innerHTML = '<div class="empty-state"><p>Không có đoạn tài liệu tham chiếu nào.</p></div>';
+    containerEl.innerHTML = '<div class="empty-state"><p>Không có đoạn tham chiếu nào.</p></div>';
     return;
   }
   containerEl.innerHTML = entries
@@ -448,8 +461,8 @@ function renderEvidencePanel(containerEl, evidenceMap) {
       (chunk) => `
       <div class="evidence-item" data-evidence-id="${esc(chunk.chunk_id)}">
         <div class="evidence-head">
-          <span>[${esc(chunk.chunk_id)}] • ${esc(chunk.doc_title || chunk.doc_id)}</span>
-          <span class="muted-small">${esc(chunk.section_title || "")}</span>
+          <span class="evidence-id">${esc(chunk.chunk_id)}</span>
+          <span class="evidence-doc">${esc(chunk.doc_title || chunk.doc_id)}</span>
         </div>
         <div class="evidence-text">${formatChunkText(chunk.text)}</div>
       </div>
@@ -468,10 +481,11 @@ function highlightEvidence(chunkId) {
     el.classList.add("evidence-highlight");
     el.scrollIntoView({ behavior: "smooth", block: "nearest" });
   } else {
-    const statusLine = document.getElementById("compare-status");
-    if (statusLine) {
-      statusLine.textContent = `⚠ Không tìm thấy đoạn nguồn [${chunkId}] trong tài liệu bạn vừa đưa vào (dấu hiệu lỗi trích dẫn ảo G5).`;
-    }
+    setStatus(
+      document.getElementById("compare-status"),
+      `Không có đoạn [${chunkId}] trong tài liệu đã đưa vào — có thể là trích dẫn ảo (G5).`,
+      "warn"
+    );
   }
 }
 
@@ -480,10 +494,10 @@ function renderMetricsStrip(containerEl, report) {
   const v = report.verification_summary || {};
   const m = report.metrics || {};
   containerEl.innerHTML = `
-    <span class="metric-chip">Khớp nguồn: <strong>${v.verified_count ?? 0}/${v.total_claims ?? 0} câu</strong></span>
-    <span class="metric-chip">Chính xác số liệu: <strong>${pct(m.numeric_accuracy)}</strong></span>
-    <span class="metric-chip">Độ phủ trích dẫn: <strong>${pct(m.citation_coverage)}</strong></span>
-    <span class="metric-chip">Điểm tổng thể: <strong>${pct(m.overall_score)}</strong></span>
+    <span class="metric-chip"><strong>${v.verified_count ?? 0}/${v.total_claims ?? 0}</strong>câu khớp nguồn</span>
+    <span class="metric-chip"><strong>${pct(m.numeric_accuracy)}</strong>chính xác số liệu</span>
+    <span class="metric-chip"><strong>${pct(m.citation_coverage)}</strong>độ phủ trích dẫn</span>
+    <span class="metric-chip"><strong>${pct(m.overall_score)}</strong>điểm tổng thể</span>
   `;
 }
 
@@ -500,27 +514,27 @@ function renderClaims(containerEl, claims) {
       const errLabels = (c.error_codes || []).map((code) => ERROR_CODE_LABELS[code] || code);
       const nliVi = NLI_LABEL_VI[c.nli_label] || c.nli_label || "N/A";
       const suggestHtml = c.suggested_chunk_id
-        ? `<div class="claim-reason">💡 Gợi ý nguồn phù hợp hơn: <button type="button" class="cite-link" data-chunk="${esc(c.suggested_chunk_id)}">[${esc(c.suggested_chunk_id)}]</button></div>`
+        ? `<div class="claim-reason">Nguồn phù hợp hơn: <button type="button" class="cite-link" data-chunk="${esc(c.suggested_chunk_id)}">${esc(c.suggested_chunk_id)}</button></div>`
         : "";
       const errHtml = errLabels.length
-        ? `<div><strong>Cảnh báo phát hiện:</strong> ${esc(errLabels.join(" | "))}</div>`
+        ? `<span><strong>Lỗi:</strong> ${esc(errLabels.join("; "))}</span>`
         : "";
 
       return `
         <div class="claim-card ${meta.cardCls}">
           <div class="claim-top">
-            <span class="badge ${meta.cls}">${meta.label}</span>
-            <span class="claim-section-label">${esc(c.section || "Nội dung báo cáo")}</span>
+            <span class="status ${meta.cls}">${meta.label}</span>
+            <span class="claim-section-label">${esc(c.section || "")}</span>
           </div>
           <div class="claim-text">${linkifyCitations(c.text)}</div>
           <div class="claim-reason">${esc(c.reason || "")}</div>
           ${suggestHtml}
           <details class="claim-tech-details">
-            <summary>Xem chỉ số kiểm chứng (NLI · Độ tương đồng · Số liệu)</summary>
+            <summary>Chi tiết kiểm chứng</summary>
             <div class="claim-tech-grid">
-              <span><strong>Ngữ nghĩa (NLI):</strong> ${esc(nliVi)} (${Math.round((c.nli_scores?.entailment || 0) * 100)}% ủng hộ)</span>
-              <span><strong>Tương đồng nguồn:</strong> ${Number(c.similarity_score || 0).toFixed(2)}</span>
-              <span><strong>Số liệu:</strong> ${esc(c.numeric_status || "N/A")}</span>
+              <span><strong>NLI:</strong> ${esc(nliVi)} — ${Math.round((c.nli_scores?.entailment || 0) * 100)}% entailment</span>
+              <span><strong>Tương đồng với nguồn:</strong> ${Number(c.similarity_score || 0).toFixed(2)}</span>
+              <span><strong>Số liệu:</strong> <code>${esc(c.numeric_status || "N/A")}</code></span>
               ${errHtml}
             </div>
           </details>
@@ -542,19 +556,18 @@ async function runCompare() {
   const totalChars = sourceDocs.reduce((acc, d) => acc + d.content.length, 0);
 
   if (!sourceDocs.length || totalChars < 20) {
-    statusEl.textContent =
-      "⚠ Vui lòng tải lên ít nhất 1 tệp (.txt, .md, .pdf, .docx), dán văn bản vào Bước 1 (tối thiểu 20 ký tự), hoặc bấm 'Nạp thử 1 tài liệu mẫu'.";
+    setStatus(statusEl, "Cần ít nhất một tài liệu nguồn (tối thiểu 20 ký tự) ở bước 1.", "warn");
     return;
   }
 
   if (query.length < 5) {
-    statusEl.textContent = "⚠ Vui lòng nhập yêu cầu viết báo cáo ở Bước 2 (tối thiểu 5 ký tự).";
+    setStatus(statusEl, "Nhập yêu cầu báo cáo (tối thiểu 5 ký tự).", "warn");
     return;
   }
 
   btn.disabled = true;
-  btn.textContent = "⏳ Đang sinh & kiểm chứng...";
-  statusEl.textContent = `Đang xử lý ${sourceDocs.length} tài liệu bạn cung cấp, viết báo cáo và đối chiếu 4 lớp tự động...`;
+  btn.textContent = "Đang tạo…";
+  setStatus(statusEl, `Đang viết và kiểm chứng trên ${sourceDocs.length} tài liệu…`, "busy");
 
   try {
     const data = await fetchJson("/api/generate/compare", {
@@ -568,11 +581,10 @@ async function runCompare() {
     // Proposed
     const p = data.proposed;
     document.getElementById("proposed-latency").textContent = `${Math.round(p.latency_ms)} ms`;
-    document.getElementById("proposed-latency").className = "badge badge-ok";
     const warnEl = document.getElementById("proposed-input-warning");
     if (p.input_validation && p.input_validation.status === "WARNING") {
       warnEl.className = "alert alert-warning";
-      warnEl.innerHTML = `<strong>⚠ Lưu ý độ tin cậy đầu vào:</strong> ${esc((p.input_validation.warnings || []).join(" "))}`;
+      warnEl.innerHTML = `<strong>Lưu ý về đầu vào:</strong> ${esc((p.input_validation.warnings || []).join(" "))}`;
       warnEl.classList.remove("hidden");
     } else {
       warnEl.classList.add("hidden");
@@ -584,22 +596,25 @@ async function runCompare() {
     // Baseline
     const b = data.baseline;
     document.getElementById("baseline-latency").textContent = `${Math.round(b.latency_ms)} ms`;
-    document.getElementById("baseline-latency").className = "badge badge-neutral";
     renderMetricsStrip(document.getElementById("baseline-metrics-summary"), b);
     renderClaims(document.getElementById("baseline-claims"), b.claims);
     document.getElementById("baseline-md").textContent = b.report_markdown || "";
 
     // Evidence panel
     document.getElementById("evidence-subtitle").textContent =
-      `Hiển thị ${Object.keys(state.evidenceMap).length} đoạn được tách từ ${sourceDocs.length} tài liệu bạn cung cấp. Bấm mã [USERxx_Cyy] để đối chiếu.`;
+      `${Object.keys(state.evidenceMap).length} đoạn từ ${sourceDocs.length} tài liệu. Bấm mã trích dẫn để đối chiếu.`;
     renderEvidencePanel(document.getElementById("evidence-panel"), data.evidence_map);
 
-    statusEl.textContent = `✅ Hoàn tất trên ${sourceDocs.length} tài liệu của bạn! Đề xuất đạt ${pct(p.metrics?.overall_score)} (so với AI thường ${pct(b.metrics?.overall_score)}).`;
+    setStatus(
+      statusEl,
+      `Xong. Điểm tổng thể: đề xuất ${pct(p.metrics?.overall_score)}, baseline ${pct(b.metrics?.overall_score)}.`,
+      "ok"
+    );
   } catch (err) {
-    statusEl.textContent = `❌ Lỗi khi chạy: ${err.message}`;
+    setStatus(statusEl, `Lỗi: ${err.message}`, "err");
   } finally {
     btn.disabled = false;
-    btn.textContent = "✨ Tạo & Kiểm chứng";
+    btn.textContent = "Tạo báo cáo";
   }
 }
 
@@ -612,16 +627,16 @@ async function runSandboxVerify() {
 
   if (!sourceDocs.length || totalChars < 20) {
     out.innerHTML =
-      '<div class="alert alert-warning">⚠ Chưa có tài liệu gốc ở Bước 1 để đối chiếu. Hãy tải tệp, dán văn bản hoặc bấm <b>🧪 Thử phát hiện lỗi sai đơn vị</b>.</div>';
+      '<div class="alert alert-warning">Chưa có tài liệu nguồn ở bước 1. Thêm tài liệu, hoặc bấm <b>Ví dụ sai đơn vị</b>.</div>';
     return;
   }
   if (text.length < 5) {
-    out.innerHTML = '<div class="empty-state"><p>Vui lòng nhập ít nhất 5 ký tự để kiểm chứng.</p></div>';
+    out.innerHTML = '<div class="alert alert-warning">Nhập ít nhất 5 ký tự.</div>';
     return;
   }
 
   btn.disabled = true;
-  btn.textContent = "⏳ Đang kiểm tra...";
+  btn.textContent = "Đang kiểm tra…";
   out.innerHTML = "";
 
   try {
@@ -638,14 +653,14 @@ async function runSandboxVerify() {
       state.evidenceMap = res.evidence_map;
       renderEvidencePanel(document.getElementById("evidence-panel"), state.evidenceMap);
       document.getElementById("evidence-subtitle").textContent =
-        "Đang đối chiếu câu kiểm chứng với tài liệu bạn vừa nhập ở Bước 1.";
+        "Đoạn nguồn dùng để kiểm chứng câu ở mục bên trái.";
     }
     renderClaims(out, res.claims);
   } catch (err) {
     out.innerHTML = `<div class="alert alert-warning">Lỗi kiểm chứng: ${esc(err.message)}</div>`;
   } finally {
     btn.disabled = false;
-    btn.textContent = "🔍 Kiểm chứng câu này";
+    btn.textContent = "Kiểm chứng";
   }
 }
 
@@ -656,7 +671,7 @@ function initSandbox() {
       const claims = state.lastCompare?.proposed?.claims || [];
       if (!claims.length) {
         document.getElementById("sandbox-result").innerHTML =
-          '<div class="alert alert-warning">Hãy chạy <b>Tạo &amp; Kiểm chứng</b> ở Bước 2 trước, hoặc bấm nút <b>🧪 Thử phát hiện lỗi sai đơn vị</b>.</div>';
+          '<div class="alert alert-warning">Chưa có báo cáo. Bấm <b>Tạo báo cáo</b> trước, hoặc thử <b>Ví dụ sai đơn vị</b>.</div>';
         return;
       }
       document.getElementById("sandbox-text").value = claims[0].text;
@@ -743,8 +758,10 @@ function startTimer(which) {
 
   const btnA = document.getElementById("btn-timer-a");
   const btnB = document.getElementById("btn-timer-b");
-  if (btnA) btnA.textContent = which === "A" ? "⏱ Đang chạy A" : "▶ Bấm chấm A";
-  if (btnB) btnB.textContent = which === "B" ? "⏱ Đang chạy B" : "▶ Chuyển chấm B";
+  if (btnA) btnA.textContent = which === "A" ? "Đang chấm A" : "Chuyển sang A";
+  if (btnB) btnB.textContent = which === "B" ? "Đang chấm B" : "Chuyển sang B";
+  document.getElementById("survey-card-a")?.classList.toggle("is-active", which === "A");
+  document.getElementById("survey-card-b")?.classList.toggle("is-active", which === "B");
 
   state.timers.intervalId = setInterval(() => {
     if (state.timers.active === "A") {
@@ -761,23 +778,24 @@ function renderSurveyClaims(containerEl, claims, side) {
   if (!containerEl) return;
   containerEl.innerHTML = (claims || [])
     .map((c) => {
+      const hintMeta = c.verification ? STATUS_BADGE[c.verification.status] : null;
       const autoHint = c.verification
-        ? `<div class="muted-small" style="margin-bottom:0.35rem;">Gợi ý từ hệ thống: <strong>${esc(
-            (STATUS_BADGE[c.verification.status] || {}).label || c.verification.status
-          )}</strong></div>`
+        ? `<div class="claim-hint">Hệ thống gắn nhãn: <span class="status ${hintMeta ? hintMeta.cls : ""}">${esc(
+            hintMeta ? hintMeta.label : c.verification.status
+          )}</span></div>`
         : "";
       return `
         <div class="survey-claim-item">
           <div class="claim-top">
-            <span class="claim-section-label">Nhận định ${esc(c.claim_id)}</span>
-            <span class="badge badge-neutral">${esc(c.cited_chunk_id || "Không có nguồn")}</span>
+            <span class="claim-section-label">${esc(c.claim_id)}</span>
+            ${c.cited_chunk_id ? `<span class="tag">${esc(c.cited_chunk_id)}</span>` : '<span class="muted-small">không có nguồn</span>'}
           </div>
           <p>${linkifyCitations(c.text)}</p>
           ${autoHint}
-          <select class="survey-claim-judgment" data-side="${side}" data-claim-id="${esc(c.claim_id)}">
-            <option value="accurate">✓ Chính xác &amp; đủ nguồn gốc</option>
-            <option value="inaccurate">✕ Sai số liệu / sai sự thật</option>
-            <option value="unsupported_or_misattributed">⚠ Thiếu nguồn / trích nhầm đoạn</option>
+          <select class="survey-claim-judgment" data-side="${side}" data-claim-id="${esc(c.claim_id)}" aria-label="Đánh giá ${esc(c.claim_id)}">
+            <option value="accurate">Chính xác, đúng nguồn</option>
+            <option value="inaccurate">Sai số liệu / sai sự thật</option>
+            <option value="unsupported_or_misattributed">Thiếu nguồn / trích nhầm đoạn</option>
           </select>
         </div>
       `;
@@ -807,7 +825,7 @@ function startScenarioSession(scenario) {
   document.getElementById("timer-b-display").textContent = "00:00";
 
   const banner = document.getElementById("survey-scenario-desc");
-  banner.innerHTML = `<strong>Đề bài kịch bản (${esc(scenario.scenario_id)}):</strong> ${esc(scenario.title)} — <em>${esc(scenario.query)}</em>`;
+  banner.innerHTML = `<strong>${esc(scenario.scenario_id)} · ${esc(scenario.title)}</strong><br /><span class="muted-small">Yêu cầu:</span> ${esc(scenario.query)}`;
   banner.classList.remove("hidden");
 
   renderSurveyClaims(document.getElementById("survey-claims-a"), scenario.version_a_claims, "a");
@@ -841,6 +859,13 @@ async function loadScenarios() {
 
 async function submitSurvey() {
   if (!state.activeScenario) return;
+  const out = document.getElementById("survey-submit-result");
+  const pidRaw = document.getElementById("survey-pid").value.trim();
+  if (pidRaw && pidRaw.length < 2) {
+    out.className = "alert alert-warning";
+    out.textContent = "Mã người tham gia cần ít nhất 2 ký tự.";
+    return;
+  }
   if (state.timers.intervalId) {
     clearInterval(state.timers.intervalId);
     state.timers.intervalId = null;
@@ -853,7 +878,7 @@ async function submitSurvey() {
     }));
 
   const payload = {
-    participant_id: document.getElementById("survey-pid").value.trim() || "anon_reviewer",
+    participant_id: pidRaw || "anon_reviewer",
     role_group: document.getElementById("survey-role").value,
     scenario_id: state.activeScenario.scenario_id,
     // Opaque server-issued token; the A/B mapping is never exposed client-side.
@@ -879,7 +904,6 @@ async function submitSurvey() {
     open_feedback: document.getElementById("survey-feedback").value.trim(),
   };
 
-  const out = document.getElementById("survey-submit-result");
   try {
     const res = await fetchJson("/api/survey/submit", {
       method: "POST",
@@ -887,19 +911,19 @@ async function submitSurvey() {
       body: JSON.stringify(payload),
     });
     const u = res.unblinded || {};
-    const labelName = (raw) => (raw === "proposed" ? "🛡️ Hệ thống Đề xuất (Proposed)" : "🤖 AI Thường (Baseline)");
+    const labelName = (raw) => (raw === "proposed" ? "hệ thống đề xuất" : "baseline");
     out.className = "alert alert-success";
     out.innerHTML = `
-      <strong>✅ Đã lưu phiếu khảo sát! (Tổng cộng ${res.total_submissions} lượt đánh giá)</strong>
-      <div style="margin-top:0.4rem;">
-        • Phiên bản A thực chất là: <strong>${labelName(u.version_a_was)}</strong> (Độ chính xác bạn phát hiện lỗi: ${pct(u.accuracy_a)}, thời gian: ${payload.mttv_a_seconds}s)<br />
-        • Phiên bản B thực chất là: <strong>${labelName(u.version_b_was)}</strong> (Độ chính xác bạn phát hiện lỗi: ${pct(u.accuracy_b)}, thời gian: ${payload.mttv_b_seconds}s)
+      <strong>Đã lưu phiếu (tổng ${esc(res.total_submissions)} phiếu).</strong>
+      <div style="margin-top:6px;">
+        Bản A là <strong>${labelName(u.version_a_was)}</strong> — bạn đánh giá đúng ${pct(u.accuracy_a)}, mất ${payload.mttv_a_seconds}s.<br />
+        Bản B là <strong>${labelName(u.version_b_was)}</strong> — bạn đánh giá đúng ${pct(u.accuracy_b)}, mất ${payload.mttv_b_seconds}s.
       </div>
     `;
     out.classList.remove("hidden");
   } catch (err) {
     out.className = "alert alert-warning";
-    out.textContent = `❌ Lỗi gửi khảo sát: ${err.message}`;
+    out.textContent = `Không gửi được phiếu: ${err.message}`;
     out.classList.remove("hidden");
   }
 }
@@ -923,15 +947,15 @@ function renderCorpusList(docs) {
   const listEl = document.getElementById("corpus-list");
   if (!listEl) return;
   if (!docs.length) {
-    listEl.innerHTML = '<div class="empty-state"><p>Không tìm thấy tài liệu phù hợp từ khóa.</p></div>';
+    listEl.innerHTML = '<div class="empty-state"><p>Không có tài liệu khớp.</p></div>';
     return;
   }
   listEl.innerHTML = docs
     .map(
       (d) => `
-      <div class="doc-item${state.corpusSelectedDocId === d.doc_id ? " active" : ""}" data-doc-id="${esc(d.doc_id)}">
-        <div class="doc-item-title">${esc(d.doc_id)} — ${esc(d.title)}</div>
-        <div class="doc-item-meta">${esc(d.category)} • ${d.chunk_count} đoạn • Phiên bản ${esc(d.version || "1.0")}</div>
+      <div class="doc-item${state.corpusSelectedDocId === d.doc_id ? " active" : ""}" data-doc-id="${esc(d.doc_id)}" role="button" tabindex="0">
+        <div class="doc-item-title"><span class="doc-item-id">${esc(d.doc_id)}</span>${esc(d.title)}</div>
+        <div class="doc-item-meta">${esc(d.category)} · ${d.chunk_count} đoạn · v${esc(d.version || "1.0")}</div>
       </div>
     `
     )
@@ -939,6 +963,12 @@ function renderCorpusList(docs) {
 
   listEl.querySelectorAll(".doc-item").forEach((item) => {
     item.addEventListener("click", () => loadCorpusDocDetail(item.dataset.docId));
+    item.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        loadCorpusDocDetail(item.dataset.docId);
+      }
+    });
   });
 }
 
@@ -1003,19 +1033,19 @@ function initCorpusTab() {
     const fileInput = document.getElementById("corpus-file");
     const status = document.getElementById("upload-status");
     if (!fileInput.files.length) {
-      status.textContent = "⚠ Vui lòng chọn một tệp .md, .txt hoặc .pdf trước khi tải lên.";
+      setStatus(status, "Chọn một tệp .md, .txt hoặc .pdf trước.", "warn");
       return;
     }
     const fd = new FormData();
     fd.append("file", fileInput.files[0]);
-    status.textContent = "⏳ Đang xử lý tách đoạn & đánh chỉ mục...";
+    setStatus(status, "Đang tách đoạn và đánh chỉ mục…", "busy");
     try {
       const res = await fetchJson("/api/corpus/upload", { method: "POST", body: fd });
-      status.textContent = `✅ Đã thêm "${res.filename}" thành công! Kho hiện có ${res.doc_count} tài liệu (${res.chunk_count} đoạn).`;
+      setStatus(status, `Đã thêm ${res.filename}. Kho hiện có ${res.doc_count} tài liệu, ${res.chunk_count} đoạn.`, "ok");
       await loadCorpusList();
       await loadHealth();
     } catch (err) {
-      status.textContent = `❌ Lỗi tải lên: ${err.message}`;
+      setStatus(status, `Lỗi tải lên: ${err.message}`, "err");
     }
   });
 }
@@ -1029,29 +1059,31 @@ function renderKpiCards(summaryRows) {
 
   const findRow = (key) => summaryRows.find((r) => r.metric === key);
   const cards = [
-    { key: "faithfulness", title: "Độ trung thực thông tin", sub: "Thông tin khớp với tài liệu gốc" },
-    { key: "numeric_accuracy", title: "Độ chính xác số liệu", sub: "Đúng con số & đơn vị đo lường" },
-    { key: "citation_coverage", title: "Độ phủ trích dẫn nguồn", sub: "Câu khẳng định có mã [DOCxx_Cyy]" },
-    { key: "overall_score", title: "Điểm Tổng thể Hệ thống", sub: "Tổng hợp Chất lượng – Chính xác – Truy xuất" },
+    { key: "faithfulness", title: "Faithfulness" },
+    { key: "numeric_accuracy", title: "Chính xác số liệu" },
+    { key: "citation_coverage", title: "Độ phủ trích dẫn" },
+    { key: "overall_score", title: "Điểm tổng thể" },
   ];
 
+  const clamp = (v) => Math.min(100, Math.max(0, v));
   kpiBox.innerHTML = cards
     .map((c) => {
       const row = findRow(c.key);
       if (!row) return "";
-      const propPct = Math.round((row.proposed_mean || 0) * 100);
-      const basePct = Math.round((row.baseline_mean || 0) * 100);
-      const deltaSign = row.delta >= 0 ? "+" : "";
+      const propPct = clamp((row.proposed_mean || 0) * 100);
+      const basePct = clamp((row.baseline_mean || 0) * 100);
+      const deltaPts = (row.delta || 0) * 100;
       return `
         <div class="kpi-card">
           <div class="kpi-label">${esc(c.title)}</div>
           <div class="kpi-value-row">
             <span class="kpi-val">${pct(row.proposed_mean)}</span>
-            <span class="kpi-delta">${deltaSign}${(row.delta * 100).toFixed(1)}% so với AI thường</span>
+            <span class="kpi-delta${deltaPts < 0 ? " neg" : ""}">${deltaPts >= 0 ? "+" : ""}${deltaPts.toFixed(1)} điểm</span>
           </div>
-          <div class="kpi-sub">${esc(c.sub)} (AI thường: ${basePct}%)</div>
-          <div class="kpi-bar-track" title="AI Đề xuất: ${propPct}%">
-            <div class="kpi-bar-fill" style="width:${Math.min(100, Math.max(0, propPct))}%"></div>
+          <div class="kpi-sub">Baseline ${pct(row.baseline_mean)}</div>
+          <div class="kpi-compare" title="Đề xuất ${propPct.toFixed(1)}% · vạch đen = baseline ${basePct.toFixed(1)}%">
+            <div class="kpi-compare-fill" style="width:${propPct}%"></div>
+            <div class="kpi-compare-base" style="left:calc(${basePct}% - 1px)"></div>
           </div>
         </div>
       `;
@@ -1065,11 +1097,11 @@ function renderSummaryTable(rows) {
   table.innerHTML = `
     <thead>
       <tr>
-        <th>Chỉ số đánh giá</th>
-        <th>AI Thường (Baseline)</th>
-        <th>Hệ thống Đề xuất</th>
-        <th>Chênh lệch</th>
-        <th>Cải thiện tương đối</th>
+        <th>Chỉ số</th>
+        <th class="num">Baseline</th>
+        <th class="num">Đề xuất</th>
+        <th class="num">Chênh lệch</th>
+        <th class="num">Tương đối</th>
       </tr>
     </thead>
     <tbody>
@@ -1082,16 +1114,15 @@ function renderSummaryTable(rows) {
           const cell = (v) => (isMs ? `${Math.round(Number(v) || 0)} ms` : pct(v));
           const deltaCell = isMs
             ? `${r.delta >= 0 ? "+" : ""}${Math.round(r.delta)} ms`
-            : `${r.delta >= 0 ? "+" : ""}${(r.delta * 100).toFixed(1)}%`;
+            : `${r.delta >= 0 ? "+" : ""}${(r.delta * 100).toFixed(1)}`;
+          const isHeadline = HEADLINE_METRICS.has(r.metric);
           return `
             <tr>
-              <td><strong>${esc(METRIC_LABELS[r.metric] || r.metric)}</strong></td>
-              <td>${cell(r.baseline_mean)}</td>
-              <td><strong>${cell(r.proposed_mean)}</strong></td>
-              <td style="color:${better ? "var(--ok-text)" : "var(--err-text)"};font-weight:700;">
-                ${deltaCell}
-              </td>
-              <td>${r.relative_change_pct >= 0 ? "+" : ""}${Number(r.relative_change_pct || 0).toFixed(1)}%</td>
+              <td>${isHeadline ? `<strong>${esc(METRIC_LABELS[r.metric] || r.metric)}</strong>` : esc(METRIC_LABELS[r.metric] || r.metric)}</td>
+              <td class="num">${cell(r.baseline_mean)}</td>
+              <td class="num">${cell(r.proposed_mean)}</td>
+              <td class="num ${better ? "up" : "down"}">${deltaCell}</td>
+              <td class="num">${r.relative_change_pct >= 0 ? "+" : ""}${Number(r.relative_change_pct || 0).toFixed(1)}%</td>
             </tr>
           `;
         })
@@ -1106,12 +1137,12 @@ function renderTaxonomyTable(rows) {
   table.innerHTML = `
     <thead>
       <tr>
-        <th>Loại lỗi</th>
-        <th>Lớp kiểm tra</th>
-        <th>Mô tả hiện tượng lỗi</th>
-        <th>Tỷ lệ lỗi ở AI Thường</th>
-        <th>Lỗi ở Hệ thống Đề xuất</th>
-        <th>Tỷ lệ Chặn / Cảnh báo sớm</th>
+        <th>Mã</th>
+        <th>Lớp</th>
+        <th>Mô tả</th>
+        <th class="num">Baseline</th>
+        <th class="num">Đề xuất</th>
+        <th class="num">Chặn / cảnh báo</th>
       </tr>
     </thead>
     <tbody>
@@ -1119,12 +1150,12 @@ function renderTaxonomyTable(rows) {
         .map(
           (r) => `
           <tr>
-            <td><strong>${esc(r.error_code)}</strong></td>
+            <td><code>${esc(r.error_code)}</code></td>
             <td>${esc(r.layer)}</td>
-            <td>${esc(ERROR_CODE_LABELS[r.error_code] || r.description)}</td>
-            <td>${Number(r.baseline_rate_pct || 0).toFixed(1)}% (${r.baseline_count})</td>
-            <td>${Number(r.proposed_rate_pct || 0).toFixed(1)}% (${r.proposed_count})</td>
-            <td><span class="badge badge-ok">${Number(r.proposed_intercept_rate_pct || 0).toFixed(1)}%</span></td>
+            <td>${esc(r.description || errorCodeLabel(r.error_code) || "")}</td>
+            <td class="num">${Number(r.baseline_rate_pct || 0).toFixed(1)}% <span class="muted-small">(${esc(r.baseline_count)})</span></td>
+            <td class="num">${Number(r.proposed_rate_pct || 0).toFixed(1)}% <span class="muted-small">(${esc(r.proposed_count)})</span></td>
+            <td class="num">${Number(r.proposed_intercept_rate_pct || 0).toFixed(1)}%</td>
           </tr>
         `
         )
@@ -1137,7 +1168,7 @@ function renderCharts(chartPaths) {
   const box = document.getElementById("exp-charts");
   if (!box) return;
   if (!chartPaths || !chartPaths.length) {
-    box.innerHTML = '<div class="empty-state"><p>Chưa có biểu đồ thực nghiệm nào.</p></div>';
+    box.innerHTML = '<div class="empty-state"><p>Chưa có biểu đồ. Chạy <code>scripts/run_experiments.py</code> để tạo.</p></div>';
     return;
   }
   box.innerHTML = chartPaths
@@ -1146,10 +1177,10 @@ function renderCharts(chartPaths) {
       const stem = p.split("/").pop().replace(/\.png$/i, "");
       const caption = CHART_CAPTIONS[stem] || stem;
       return `
-        <div class="chart-card">
+        <figure class="chart-card">
           <img src="${esc(src)}?t=${Date.now()}" alt="${esc(caption)}" loading="lazy" />
-          <div class="chart-caption">${esc(caption)}</div>
-        </div>
+          <figcaption class="chart-caption">${esc(caption)}</figcaption>
+        </figure>
       `;
     })
     .join("");
@@ -1158,7 +1189,19 @@ function renderCharts(chartPaths) {
 async function loadExperimentSummary() {
   try {
     const data = await fetchJson("/api/experiments/summary");
-    if (!data.available) return;
+    const metaEl = document.getElementById("exp-meta");
+    if (!data.available) {
+      if (metaEl) metaEl.textContent = "Chưa có kết quả.";
+      return;
+    }
+    if (metaEl) {
+      const when = data.created_at ? new Date(data.created_at).toLocaleString("vi-VN") : "";
+      const parts = [];
+      if (data.task_count) parts.push(`${data.task_count} đề`);
+      if (data.llm_mode) parts.push(`LLM ${data.llm_mode}`);
+      if (when) parts.push(`cập nhật ${when}`);
+      metaEl.textContent = parts.join(" · ");
+    }
     renderKpiCards(data.summary_comparison || []);
     renderSummaryTable(data.summary_comparison || []);
     renderTaxonomyTable(data.error_taxonomy_matrix || []);
@@ -1174,32 +1217,35 @@ async function loadSurveyStats() {
   try {
     const s = await fetchJson("/api/survey/stats");
     if (!s.n_respondents) {
-      box.innerHTML = '<div class="kpi-card"><strong>Chưa có dữ liệu khảo sát</strong><p class="muted-small">Hãy thử Tab 2 để gửi phiếu đánh giá đầu tiên.</p></div>';
+      box.style.display = "block";
+      box.innerHTML = '<div class="empty-state"><p>Chưa có phiếu khảo sát. Gửi phiếu ở tab <b>Khảo sát A/B</b>.</p></div>';
       return;
     }
+    box.style.display = "";
     const mttv = s.mttv_seconds || {};
     const errAcc = s.error_detection_accuracy || {};
     const wf = s.verification_workflow_ratings || {};
+    const reduction = mttv.reduction_pct ?? mttv.speedup_pct;
     box.innerHTML = `
       <div class="kpi-card">
-        <div class="kpi-label">Số lượt đánh giá đã ghi nhận</div>
-        <div class="kpi-val">${s.n_respondents}</div>
-        <div class="kpi-sub">Phiếu A/B mù hợp lệ</div>
+        <div class="kpi-label">Số phiếu</div>
+        <div class="kpi-val">${esc(s.n_respondents)}</div>
+        <div class="kpi-sub">${s.n_excluded_low_quality ? `đã loại ${esc(s.n_excluded_low_quality)} phiếu quá nhanh` : "phiếu A/B mù hợp lệ"}</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">Thời gian kiểm chứng (MTTV)</div>
-        <div class="kpi-val">${mttv.proposed_mean ?? 0}s</div>
-        <div class="kpi-sub">AI Thường: ${mttv.baseline_mean ?? 0}s (giảm ${mttv.speedup_pct ?? 0}%)</div>
+        <div class="kpi-label">MTTV (đề xuất)</div>
+        <div class="kpi-val">${esc(mttv.proposed_mean ?? 0)}s</div>
+        <div class="kpi-sub">Baseline ${esc(mttv.baseline_mean ?? 0)}s${reduction != null ? ` · giảm ${esc(reduction)}%` : ""}</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">Tỷ lệ phát hiện lỗi đúng</div>
+        <div class="kpi-label">Đánh giá đúng</div>
         <div class="kpi-val">${pct(errAcc.proposed_mean ?? 0)}</div>
-        <div class="kpi-sub">AI Thường: ${pct(errAcc.baseline_mean ?? 0)}</div>
+        <div class="kpi-sub">Baseline ${pct(errAcc.baseline_mean ?? 0)}</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">Đánh giá tính hữu ích &amp; tin cậy</div>
-        <div class="kpi-val">${wf.helpfulness_mean ?? 0}/5</div>
-        <div class="kpi-sub">Giảm tải nhận thức: ${wf.cognitive_load_reduction_mean ?? 0}/5 • Tin cậy: ${wf.trust_mean ?? 0}/5</div>
+        <div class="kpi-label">Hữu ích</div>
+        <div class="kpi-val">${esc(wf.helpfulness_mean ?? 0)}<span class="muted-small"> / 5</span></div>
+        <div class="kpi-sub">Giảm tải ${esc(wf.cognitive_load_reduction_mean ?? 0)} · Tin cậy ${esc(wf.trust_mean ?? 0)}</div>
       </div>
     `;
   } catch (err) {
@@ -1211,14 +1257,19 @@ function initDashboardActions() {
   document.getElementById("btn-run-benchmark").addEventListener("click", async () => {
     const status = document.getElementById("benchmark-status");
     const btn = document.getElementById("btn-run-benchmark");
+    const ok = window.confirm(
+      "Chạy nhanh 5 đề sẽ thay thế bảng kết quả và biểu đồ đang hiển thị (kể cả kết quả đầy đủ 30 đề). " +
+        "Muốn lấy lại kết quả đầy đủ, chạy scripts/run_experiments.py.\n\nTiếp tục?"
+    );
+    if (!ok) return;
     btn.disabled = true;
-    status.textContent = "⏳ Đang chạy benchmark 5 kịch bản...";
+    setStatus(status, "Đang chạy 5 đề…", "busy");
     try {
       await fetchJson("/api/experiments/run?limit=5", { method: "POST" });
       await loadExperimentSummary();
-      status.textContent = "✅ Đã cập nhật số liệu thực nghiệm mới nhất!";
+      setStatus(status, "Đã cập nhật.", "ok");
     } catch (err) {
-      status.textContent = `❌ Lỗi chạy benchmark: ${err.message}`;
+      setStatus(status, `Lỗi: ${err.message}`, "err");
     } finally {
       btn.disabled = false;
     }

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import random
 import sys
 from pathlib import Path
 
@@ -196,6 +197,10 @@ def _create_synthetic_schema_test(n: int = 32) -> list[dict]:
 
 
 def main() -> None:
+    # Windows consoles default to cp1252, which cannot print Vietnamese text.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
     parser = argparse.ArgumentParser(description="Analyze A/B Human-in-the-Loop Survey data.")
     parser.add_argument("--demo-schema", action="store_true", help="Test pipeline with clearly-labeled synthetic schema check.")
     args = parser.parse_args()
