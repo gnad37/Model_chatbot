@@ -3,252 +3,170 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Trợ lý Viết &amp; Kiểm chứng Báo cáo Kỹ thuật AI — Nhóm 16 UIT</title>
+  <title>Kiểm chứng báo cáo kỹ thuật — Nhóm 16 UIT</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%231c1b19'/%3E%3Cpath d='M9 17l5 5 9-11' stroke='%23fff' stroke-width='3' fill='none'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <div class="brand-block">
-        <div class="brand-kicker">Đề tài Nhóm 16 — UIT</div>
-        <h1>Trợ lý Viết &amp; Kiểm chứng Báo cáo Kỹ thuật AI</h1>
-        <p class="subtitle">Tự động đối chiếu số liệu, kiểm tra ngữ nghĩa và truy xuất đoạn nguồn gốc [DOCxx_Cyy]</p>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <div class="brand">
+        <span class="brand-mark">N16</span>
+        <div>
+          <div class="brand-name">Kiểm chứng báo cáo kỹ thuật</div>
+          <div class="brand-sub">Viết báo cáo có trích dẫn [DOCxx_Cyy] và đối chiếu từng câu với tài liệu gốc</div>
+        </div>
       </div>
-      <div class="header-actions">
-        <span id="health-pill" class="badge badge-info">● Đang kết nối hệ thống...</span>
-        <button id="btn-tech-info" type="button" class="btn btn-outline btn-sm" aria-expanded="false">
-          Thông tin kỹ thuật ▾
-        </button>
+      <div class="masthead-actions">
+        <span id="health-pill" class="health">Đang kết nối…</span>
+        <button id="btn-tech-info" type="button" class="link-btn" aria-expanded="false">Cấu hình</button>
       </div>
     </div>
     <div id="tech-info-drawer" class="tech-drawer hidden">
-      <div class="tech-drawer-inner" id="tech-info-content">
-        <span>Đang tải cấu hình mô hình...</span>
-      </div>
+      <div class="tech-drawer-inner" id="tech-info-content">Đang tải…</div>
     </div>
   </header>
 
   <nav class="tabs" aria-label="Điều hướng chính">
-    <button class="tab-btn active" data-tab="tab-workbench" type="button">
-      <span class="tab-num">1</span> Tạo &amp; Kiểm chứng Báo cáo
-    </button>
-    <button class="tab-btn" data-tab="tab-survey" type="button">
-      <span class="tab-num">2</span> Khảo sát Đánh giá (A/B)
-    </button>
-    <button class="tab-btn" data-tab="tab-corpus" type="button">
-      <span class="tab-num">3</span> Bộ dữ liệu Benchmark
-    </button>
-    <button class="tab-btn" data-tab="tab-dashboard" type="button">
-      <span class="tab-num">4</span> Kết quả Thực nghiệm
-    </button>
+    <div class="tabs-inner">
+      <button class="tab-btn active" data-tab="tab-workbench" type="button">Viết &amp; kiểm chứng</button>
+      <button class="tab-btn" data-tab="tab-survey" type="button">Khảo sát A/B</button>
+      <button class="tab-btn" data-tab="tab-corpus" type="button">Bộ benchmark</button>
+      <button class="tab-btn" data-tab="tab-dashboard" type="button">Kết quả thực nghiệm</button>
+    </div>
   </nav>
 
   <main class="container">
     <!-- TAB 1: WORKBENCH -->
     <section id="tab-workbench" class="tab-panel active">
-      <details id="quick-guide" class="guide-banner" open>
-        <summary class="guide-summary">
-          <span class="guide-title">💡 Cách dùng nhanh trong 3 bước</span>
-          <span class="guide-hint">Nhấn để thu gọn / mở lại</span>
-        </summary>
-        <div class="guide-steps">
-          <div class="guide-step">
-            <span class="step-badge">1</span>
-            <div>
-              <strong>Đưa tài liệu của bạn vào</strong>
-              <p>Tải lên 1 hoặc nhiều tệp (<code>.txt</code>, <code>.md</code>, <code>.pdf</code>, <code>.docx</code>) hoặc dán trực tiếp nội dung vào khung bên dưới.</p>
+      <div class="panel input-panel">
+        <div class="input-grid">
+          <div class="input-col">
+            <div class="field-head">
+              <h2><span class="step-no">1</span>Tài liệu nguồn</h2>
+              <span id="custom-source-meta" class="muted-small">Chưa có tài liệu</span>
             </div>
-          </div>
-          <div class="guide-step">
-            <span class="step-badge">2</span>
-            <div>
-              <strong>Yêu cầu viết &amp; Chạy kiểm chứng</strong>
-              <p>Nhập yêu cầu báo cáo rồi bấm <strong>Tạo &amp; Kiểm chứng</strong> — AI chỉ viết và kiểm tra chéo trên chính tài liệu của bạn.</p>
-            </div>
-          </div>
-          <div class="guide-step">
-            <span class="step-badge">3</span>
-            <div>
-              <strong>Xem nhãn kiểm chứng &amp; Nguồn gốc</strong>
-              <p>Bấm mã <code class="inline-chip">[USER01_C01]</code> ở từng câu để cuộn tới đúng đoạn tài liệu gốc của bạn bên cột phải.</p>
-            </div>
-          </div>
-        </div>
-      </details>
+            <p class="hint">Báo cáo chỉ được viết và đối chiếu dựa trên tài liệu bạn đưa vào đây, không dùng bộ benchmark.</p>
 
-      <div class="card control-card">
-        <div class="source-mode-bar">
-          <span class="step-section-label">Bước 1 — Tài liệu nguồn của bạn (Cô lập hoàn toàn):</span>
-          <span class="isolation-note">🔒 Chỉ viết &amp; kiểm chứng trên chính tài liệu bạn nhập/tải lên — không trộn dữ liệu mẫu cũ</span>
-        </div>
-
-        <div id="source-panel-custom" class="source-subpanel">
-          <div class="custom-source-toolbar">
-            <div class="custom-source-actions">
-              <label class="btn btn-outline btn-sm file-upload-btn" for="custom-file-input">
-                📎 Tải 1 hoặc nhiều tệp (.txt, .md, .pdf, .docx)
-              </label>
+            <div class="toolbar">
+              <label class="btn btn-ghost btn-sm" for="custom-file-input">Tải tệp lên…</label>
               <input id="custom-file-input" type="file" accept=".txt,.md,.pdf,.docx" multiple class="hidden" />
-              <button id="btn-fill-sample-doc" type="button" class="btn btn-outline btn-sm">
-                📋 Nạp thử 1 tài liệu mẫu
-              </button>
-              <button id="btn-clear-source" type="button" class="btn btn-outline btn-sm">
-                🗑️ Xóa tất cả
-              </button>
+              <button id="btn-fill-sample-doc" type="button" class="btn btn-ghost btn-sm">Dùng tài liệu mẫu</button>
+              <button id="btn-clear-source" type="button" class="btn btn-ghost btn-sm btn-quiet">Xoá hết</button>
+              <span class="muted-small toolbar-note">.txt .md .pdf .docx, tối đa 10 tệp</span>
             </div>
-            <span id="custom-source-meta" class="muted-small">Chưa có tài liệu</span>
+
+            <div id="attached-files-list" class="attached-files-list hidden"></div>
+
+            <div class="field-group">
+              <label for="custom-source-title">Tiêu đề văn bản dán vào <span class="opt">(không bắt buộc)</span></label>
+              <input id="custom-source-title" type="text" placeholder="VD: Kiểm thử tải hệ thống thanh toán Q3/2026" />
+            </div>
+            <div class="field-group">
+              <label for="custom-source-text">Nội dung</label>
+              <textarea id="custom-source-text" rows="7" placeholder="Dán văn bản, số liệu, bảng Markdown… Có thể dùng cùng với tệp đã tải."></textarea>
+            </div>
           </div>
 
-          <div id="attached-files-list" class="attached-files-list hidden"></div>
-
-          <div class="custom-source-grid">
-            <div class="field-group">
-              <label for="custom-source-title">Tiêu đề văn bản dán thêm (không bắt buộc)</label>
-              <input
-                id="custom-source-title"
-                type="text"
-                placeholder="Ví dụ: Báo cáo kiểm thử tải hệ thống thanh toán Q3/2026"
-              />
+          <div class="input-col">
+            <div class="field-head">
+              <h2><span class="step-no">2</span>Yêu cầu báo cáo</h2>
             </div>
+            <p class="hint">Mô tả báo cáo cần viết. Hệ thống tạo cả bản đề xuất (có kiểm chứng) và bản baseline để so sánh.</p>
             <div class="field-group">
-              <label for="custom-source-text">Dán nội dung tài liệu / ghi chú kỹ thuật (có thể dùng cùng các tệp đã tải ở trên)</label>
-              <textarea
-                id="custom-source-text"
-                rows="5"
-                placeholder="Dán văn bản, số liệu thực nghiệm, bảng kết quả... vào đây (hoặc bấm tải tệp ở trên). AI sẽ chỉ căn cứ vào đúng tài liệu này để viết và tự kiểm chứng."
-              ></textarea>
+              <label for="query-input" class="sr-only">Yêu cầu</label>
+              <textarea id="query-input" rows="5" placeholder="VD: Tổng hợp thông số hiệu năng chính, bảng số liệu và đề xuất tối ưu từ tài liệu trên."></textarea>
+            </div>
+            <div class="action-row">
+              <button id="btn-compare" type="button" class="btn btn-primary">Tạo báo cáo</button>
+              <div id="compare-status" class="status-line"></div>
             </div>
           </div>
         </div>
-
-        <div class="query-step-block">
-          <div class="field-group field-query">
-            <label for="query-input">
-              <span class="step-section-label">Bước 2 — Yêu cầu viết báo cáo kỹ thuật:</span>
-            </label>
-            <div class="query-action-row">
-              <textarea
-                id="query-input"
-                rows="2"
-                placeholder="Ví dụ: Tổng hợp các thông số hiệu năng chính, bảng số liệu và đề xuất tối ưu từ tài liệu trên..."
-              ></textarea>
-              <button id="btn-compare" type="button" class="btn btn-primary btn-cta">
-                ✨ Tạo &amp; Kiểm chứng
-              </button>
-            </div>
-          </div>
-        </div>
-        <div id="compare-status" class="status-line"></div>
       </div>
 
       <div class="workbench-split">
-        <!-- LEFT COLUMN: REPORTS & SANDBOX -->
         <div class="workbench-main">
-          <div class="view-toolbar">
-            <div class="view-toolbar-title">
-              <h2>Kết quả Báo cáo</h2>
-              <span class="muted-small">Mặc định hiển thị mô hình Đề xuất gọn nhẹ; có thể bật chế độ so sánh song song.</span>
-            </div>
-            <div class="segmented-control" role="group" aria-label="Chọn chế độ hiển thị báo cáo">
-              <button type="button" class="seg-btn active" data-view="proposed">🛡️ Báo cáo đề xuất</button>
-              <button type="button" class="seg-btn" data-view="both">⚖️ So sánh với AI thường</button>
-              <button type="button" class="seg-btn" data-view="baseline">🤖 Chỉ AI thường</button>
+          <div class="section-bar">
+            <h2>Báo cáo</h2>
+            <div class="segmented" role="group" aria-label="Chế độ hiển thị">
+              <button type="button" class="seg-btn active" data-view="proposed">Đề xuất</button>
+              <button type="button" class="seg-btn" data-view="both">So sánh</button>
+              <button type="button" class="seg-btn" data-view="baseline">Baseline</button>
             </div>
           </div>
 
           <div id="report-views" class="report-views single-view">
-            <!-- PROPOSED PANEL (DEFAULT VISIBLE) -->
-            <div id="panel-proposed" class="card report-card report-proposed">
-              <div class="card-header">
+            <div id="panel-proposed" class="panel report-card report-proposed">
+              <div class="panel-head">
                 <div>
-                  <h3>🛡️ Báo cáo Đề xuất (Có Đối chiếu Nguồn)</h3>
-                  <p class="card-sub">Kiểm tra chéo số liệu, đơn vị, ngữ nghĩa và tự gắn nhãn tin cậy từng câu.</p>
+                  <h3>Hệ thống đề xuất</h3>
+                  <p class="panel-sub">Trích dẫn từng câu, kiểm tra mã nguồn, số liệu, ngữ nghĩa và NLI.</p>
                 </div>
-                <span id="proposed-latency" class="badge badge-neutral">Chưa chạy</span>
+                <span id="proposed-latency" class="tag"></span>
               </div>
               <div id="proposed-input-warning" class="alert hidden"></div>
               <div id="proposed-metrics-summary" class="metrics-strip"></div>
               <div id="proposed-claims" class="claims-list">
                 <div class="empty-state">
-                  <div class="empty-icon">📝</div>
-                  <strong>Chưa có báo cáo nào được tạo</strong>
-                  <p>Hãy tải tệp hoặc dán tài liệu của bạn ở <b>Bước 1</b> (hoặc bấm <b>Nạp thử 1 tài liệu mẫu</b>), nhập yêu cầu ở <b>Bước 2</b> rồi nhấn <b>Tạo &amp; Kiểm chứng</b>.</p>
+                  <p>Chưa có báo cáo. Thêm tài liệu ở bước 1, nhập yêu cầu ở bước 2 rồi bấm <b>Tạo báo cáo</b>.</p>
                 </div>
               </div>
               <details class="raw-md-box">
-                <summary>Xem toàn văn báo cáo dạng Markdown gốc</summary>
+                <summary>Toàn văn Markdown</summary>
                 <pre id="proposed-md" class="md-preview"></pre>
               </details>
             </div>
 
-            <!-- BASELINE PANEL (HIDDEN BY DEFAULT) -->
-            <div id="panel-baseline" class="card report-card report-baseline hidden">
-              <div class="card-header">
+            <div id="panel-baseline" class="panel report-card report-baseline hidden">
+              <div class="panel-head">
                 <div>
-                  <h3>🤖 AI Thường (Baseline — Chưa kiểm chứng)</h3>
-                  <p class="card-sub">Sinh trực tiếp từ gợi ý ngữ cảnh cơ bản, không có bộ lọc hậu kiểm 4 lớp.</p>
+                  <h3>Baseline RAG</h3>
+                  <p class="panel-sub">Truy xuất vector top-4, không trích dẫn, không kiểm chứng.</p>
                 </div>
-                <span id="baseline-latency" class="badge badge-neutral">Chưa chạy</span>
+                <span id="baseline-latency" class="tag"></span>
               </div>
               <div id="baseline-metrics-summary" class="metrics-strip"></div>
               <div id="baseline-claims" class="claims-list">
-                <div class="empty-state">
-                  <p>Chế độ so sánh sẽ hiển thị kết quả của AI thường tại đây sau khi chạy.</p>
-                </div>
+                <div class="empty-state"><p>Kết quả baseline hiện ở đây sau khi chạy.</p></div>
               </div>
               <details class="raw-md-box">
-                <summary>Xem toàn văn báo cáo Markdown (AI thường)</summary>
+                <summary>Toàn văn Markdown</summary>
                 <pre id="baseline-md" class="md-preview"></pre>
               </details>
             </div>
           </div>
 
-          <!-- INTERACTIVE SANDBOX -->
-          <div class="card sandbox-card">
-            <div class="sandbox-header">
+          <div class="panel sandbox-card">
+            <div class="panel-head">
               <div>
-                <h3>🧪 Thử sửa lỗi trực tiếp (Sandbox kiểm chứng)</h3>
-                <p class="card-sub">
-                  Kiểm tra nhanh 1 câu bất kỳ dựa trên chính tài liệu bạn đã đưa vào ở Bước 1 (thử đổi đơn vị hoặc số liệu để xem hệ thống bắt lỗi).
-                </p>
+                <h3>Kiểm chứng một câu</h3>
+                <p class="panel-sub">Thử sửa số liệu hoặc đơn vị trong một câu để xem hệ thống bắt lỗi thế nào.</p>
               </div>
               <div class="sandbox-presets">
-                <button id="btn-sandbox-from-report" type="button" class="preset-btn preset-ok">
-                  📋 Lấy 1 câu từ báo cáo vừa tạo
-                </button>
-                <button id="btn-sandbox-demo-error" type="button" class="preset-btn preset-err">
-                  🧪 Thử phát hiện lỗi sai đơn vị
-                </button>
+                <button id="btn-sandbox-from-report" type="button" class="btn btn-ghost btn-sm">Lấy câu từ báo cáo</button>
+                <button id="btn-sandbox-demo-error" type="button" class="btn btn-ghost btn-sm">Ví dụ sai đơn vị</button>
               </div>
             </div>
             <div class="sandbox-input-row">
-              <textarea
-                id="sandbox-text"
-                rows="3"
-                placeholder="Nhập 1–2 câu báo cáo kèm mã [USER01_C01] để đối chiếu trực tiếp với tài liệu bạn đã nhập..."
-              ></textarea>
-              <button id="btn-verify-sandbox" type="button" class="btn btn-secondary">
-                🔍 Kiểm chứng câu này
-              </button>
+              <textarea id="sandbox-text" rows="3" placeholder="Nhập 1–2 câu kèm mã nguồn, VD: Độ trễ P95 là 145 ms [USER01_C02]."></textarea>
+              <button id="btn-verify-sandbox" type="button" class="btn btn-secondary">Kiểm chứng</button>
             </div>
             <div id="sandbox-result" class="claims-list"></div>
           </div>
         </div>
 
-        <!-- RIGHT COLUMN: EVIDENCE PANEL -->
         <aside id="evidence-column" class="workbench-evidence">
-          <div class="card evidence-card">
-            <div class="card-header">
+          <div class="panel evidence-card">
+            <div class="panel-head">
               <div>
-                <h3>📚 Tài liệu nguồn đối chiếu</h3>
-                <p id="evidence-subtitle" class="card-sub">Chưa có tài liệu nào được xử lý. Các đoạn [USERxx_Cyy] từ tài liệu bạn đưa vào sẽ hiện tại đây.</p>
+                <h3>Đoạn nguồn</h3>
+                <p id="evidence-subtitle" class="panel-sub">Các đoạn [USERxx_Cyy] tách từ tài liệu của bạn sẽ hiện ở đây.</p>
               </div>
-              <span id="evidence-count-badge" class="badge badge-neutral">0 đoạn</span>
+              <span id="evidence-count-badge" class="tag">0 đoạn</span>
             </div>
             <div id="evidence-panel" class="evidence-list">
-              <div class="empty-state">
-                <p>Khung này chỉ hiển thị các đoạn văn bản được tách từ <b>chính tài liệu bạn tải lên hoặc dán vào ở Bước 1</b>.</p>
-              </div>
+              <div class="empty-state"><p>Bấm vào một mã trích dẫn trong báo cáo để nhảy tới đoạn tương ứng.</p></div>
             </div>
           </div>
         </aside>
@@ -257,112 +175,92 @@
 
     <!-- TAB 2: A/B HUMAN EVALUATION SURVEY -->
     <section id="tab-survey" class="tab-panel">
-      <div class="card guide-static">
-        <h3>📋 Hướng dẫn Khảo sát Mù (A/B &amp; Thời gian Kiểm chứng)</h3>
-        <p>
-          Để đánh giá khách quan, hai phiên bản báo cáo <strong>A</strong> và <strong>B</strong> được tráo đổi thứ tự ngẫu nhiên (bạn không biết bản nào là AI thường hay Mô hình Đề xuất). Đồng hồ sẽ tự động đo thời gian bạn đọc &amp; kiểm tra lỗi cho từng phiên bản.
-        </p>
+      <div class="page-intro">
+        <h1>Khảo sát mù A/B</h1>
+        <p>Hai phiên bản A và B được xáo trộn ngẫu nhiên — bạn không biết bản nào là baseline. Đồng hồ đo thời gian kiểm chứng (MTTV) cho từng bản; bấm chuyển khi bạn chuyển sang đọc bản kia.</p>
       </div>
 
-      <!-- STEP 1 -->
-      <div class="card survey-step-card">
-        <div class="step-header">
-          <span class="step-badge">Bước 1</span>
-          <div>
-            <h3>Chọn kịch bản &amp; thông tin người đánh giá</h3>
-            <p class="card-sub">Chọn vai trò và một kịch bản kỹ thuật để hệ thống phát đề đánh giá mù.</p>
-          </div>
+      <div class="panel">
+        <div class="panel-head">
+          <h3><span class="step-no">1</span>Thiết lập</h3>
         </div>
         <div class="survey-setup-grid">
           <div class="field-group">
-            <label for="survey-pid">Mã người tham gia (hoặc tên viết tắt)</label>
-            <input id="survey-pid" type="text" value="reviewer_01" placeholder="Ví dụ: sv_uit_01" />
+            <label for="survey-pid">Mã người tham gia</label>
+            <input id="survey-pid" type="text" value="reviewer_01" placeholder="VD: sv_uit_01" />
           </div>
           <div class="field-group">
-            <label for="survey-role">Nhóm người đánh giá</label>
+            <label for="survey-role">Nhóm</label>
             <select id="survey-role">
               <option value="student_it_ai">Sinh viên CNTT / AI</option>
-              <option value="expert_reviewer">Chuyên gia / Giảng viên phản biện</option>
+              <option value="expert_reviewer">Chuyên gia / Giảng viên</option>
             </select>
           </div>
           <div class="field-group">
-            <label for="survey-scenario-select">Kịch bản kiểm chứng</label>
+            <label for="survey-scenario-select">Kịch bản</label>
             <select id="survey-scenario-select"></select>
           </div>
           <div class="field-group field-align-end">
-            <button id="btn-start-scenario" type="button" class="btn btn-primary">
-              ▶ Bắt đầu kịch bản mới
-            </button>
+            <button id="btn-start-scenario" type="button" class="btn btn-primary">Bắt đầu kịch bản</button>
           </div>
         </div>
         <div id="survey-scenario-desc" class="scenario-banner hidden"></div>
       </div>
 
-      <!-- STEP 2 -->
-      <div class="card survey-step-card">
-        <div class="step-header">
-          <span class="step-badge">Bước 2</span>
-          <div>
-            <h3>Kiểm tra từng câu &amp; Chấm điểm Phiên bản A vs Phiên bản B</h3>
-            <p class="card-sub">Bấm nút chuyển đồng hồ khi bạn bắt đầu đọc A hoặc chuyển sang B, sau đó chọn đánh giá trực tiếp cho từng nhận định.</p>
-          </div>
+      <div class="panel">
+        <div class="panel-head">
+          <h3><span class="step-no">2</span>Chấm từng câu ở bản A và B</h3>
         </div>
 
         <div class="survey-split">
           <div class="survey-ab-column">
-            <div class="subcard survey-version-card" id="survey-card-a">
+            <div class="version-card" id="survey-card-a">
               <div class="timer-bar">
-                <div>
-                  <strong>Phiên bản A</strong>
-                  <div class="muted-small">Đồng hồ đo MTTV bản A</div>
-                </div>
+                <strong class="version-name">Bản A</strong>
                 <div class="timer-controls">
-                  <span id="timer-a-display" class="timer-badge">00:00</span>
-                  <button type="button" class="btn btn-sm btn-outline" id="btn-timer-a">▶ Đang chấm A</button>
+                  <span id="timer-a-display" class="timer">00:00</span>
+                  <button type="button" class="btn btn-sm btn-ghost" id="btn-timer-a">Đang chấm A</button>
                 </div>
               </div>
               <div id="survey-claims-a" class="claims-list"></div>
               <div class="rubric-box">
-                <div class="rubric-title">Chấm điểm Phiên bản A (1 = Rất kém, 5 = Rất tốt)</div>
+                <div class="rubric-title">Điểm bản A <span class="muted-small">1 = rất kém · 5 = rất tốt</span></div>
                 <div class="likert-row">
-                  <span>Chất lượng trình bày &amp; đầy đủ ý</span>
+                  <span>Trình bày, đầy đủ ý</span>
                   <div class="likert-pills" data-likert-group="rubric_a_quality" data-default="3"></div>
                 </div>
                 <div class="likert-row">
-                  <span>Độ chính xác số liệu &amp; sự thật</span>
+                  <span>Chính xác số liệu</span>
                   <div class="likert-pills" data-likert-group="rubric_a_accuracy" data-default="3"></div>
                 </div>
                 <div class="likert-row">
-                  <span>Mức độ dễ đối chiếu nguồn gốc</span>
+                  <span>Dễ đối chiếu nguồn</span>
                   <div class="likert-pills" data-likert-group="rubric_a_traceability" data-default="3"></div>
                 </div>
               </div>
             </div>
 
-            <div class="subcard survey-version-card" id="survey-card-b">
+            <div class="version-card" id="survey-card-b">
               <div class="timer-bar">
-                <div>
-                  <strong>Phiên bản B</strong>
-                  <div class="muted-small">Đồng hồ đo MTTV bản B</div>
-                </div>
+                <strong class="version-name">Bản B</strong>
                 <div class="timer-controls">
-                  <span id="timer-b-display" class="timer-badge">00:00</span>
-                  <button type="button" class="btn btn-sm btn-outline" id="btn-timer-b">▶ Chuyển chấm B</button>
+                  <span id="timer-b-display" class="timer">00:00</span>
+                  <button type="button" class="btn btn-sm btn-ghost" id="btn-timer-b">Chuyển sang B</button>
                 </div>
               </div>
               <div id="survey-claims-b" class="claims-list"></div>
               <div class="rubric-box">
-                <div class="rubric-title">Chấm điểm Phiên bản B (1 = Rất kém, 5 = Rất tốt)</div>
+                <div class="rubric-title">Điểm bản B <span class="muted-small">1 = rất kém · 5 = rất tốt</span></div>
                 <div class="likert-row">
-                  <span>Chất lượng trình bày &amp; đầy đủ ý</span>
+                  <span>Trình bày, đầy đủ ý</span>
                   <div class="likert-pills" data-likert-group="rubric_b_quality" data-default="4"></div>
                 </div>
                 <div class="likert-row">
-                  <span>Độ chính xác số liệu &amp; sự thật</span>
+                  <span>Chính xác số liệu</span>
                   <div class="likert-pills" data-likert-group="rubric_b_accuracy" data-default="4"></div>
                 </div>
                 <div class="likert-row">
-                  <span>Mức độ dễ đối chiếu nguồn gốc</span>
+                  <span>Dễ đối chiếu nguồn</span>
                   <div class="likert-pills" data-likert-group="rubric_b_traceability" data-default="4"></div>
                 </div>
               </div>
@@ -370,11 +268,11 @@
           </div>
 
           <aside class="survey-evidence-aside">
-            <div class="subcard survey-evidence-card">
-              <div class="card-header">
+            <div class="version-card survey-evidence-card">
+              <div class="panel-head">
                 <div>
-                  <h4>📖 Tài liệu gốc đối chiếu</h4>
-                  <p class="card-sub">Đối chiếu trực tiếp khi chấm A và B — bấm mã <code>[DOCxx_Cyy]</code> để cuộn nhanh.</p>
+                  <h3>Tài liệu gốc</h3>
+                  <p class="panel-sub">Bấm mã [DOCxx_Cyy] để nhảy tới đoạn.</p>
                 </div>
               </div>
               <div id="survey-evidence" class="evidence-list"></div>
@@ -383,156 +281,127 @@
         </div>
       </div>
 
-      <!-- STEP 3 & 4 -->
-      <div class="card survey-step-card">
-        <div class="step-header">
-          <span class="step-badge">Bước 3</span>
-          <div>
-            <h3>Đánh giá trải nghiệm tổng thể &amp; Gửi kết quả</h3>
-            <p class="card-sub">Chọn mức điểm từ 1 (Hoàn toàn không đồng ý) đến 5 (Rất đồng ý) và xem ngay phiên bản thật sau khi nộp.</p>
-          </div>
+      <div class="panel">
+        <div class="panel-head">
+          <h3><span class="step-no">3</span>Đánh giá chung</h3>
+          <span class="muted-small">1 = hoàn toàn không đồng ý · 5 = rất đồng ý</span>
         </div>
 
         <div class="final-survey-grid">
           <div class="likert-row">
-            <span>Nhãn kiểm chứng màu sắc giúp rà soát lỗi nhanh hơn</span>
+            <span>Nhãn kiểm chứng giúp rà lỗi nhanh hơn</span>
             <div class="likert-pills" data-likert-group="workflow_helpfulness" data-default="5"></div>
           </div>
           <div class="likert-row">
-            <span>Giảm áp lực đọc đối chiếu tài liệu thủ công (giảm tải nhận thức)</span>
+            <span>Giảm công đối chiếu thủ công</span>
             <div class="likert-pills" data-likert-group="cognitive_load" data-default="4"></div>
           </div>
           <div class="likert-row">
-            <span>Mức độ tin cậy khi dùng báo cáo có truy xuất nguồn</span>
+            <span>Tin cậy báo cáo có truy xuất nguồn</span>
             <div class="likert-pills" data-likert-group="trust" data-default="4"></div>
           </div>
           <div class="likert-row">
-            <span>Bạn ưu tiên sử dụng phiên bản nào hơn?</span>
+            <span>Bạn chọn dùng bản nào?</span>
             <div class="choice-pills" data-choice-group="preferred_version" data-default="B">
-              <button type="button" class="choice-pill" data-val="A">Phiên bản A</button>
-              <button type="button" class="choice-pill active" data-val="B">Phiên bản B</button>
-              <button type="button" class="choice-pill" data-val="Equal">Tương đương</button>
+              <button type="button" class="choice-pill" data-val="A">A</button>
+              <button type="button" class="choice-pill active" data-val="B">B</button>
+              <button type="button" class="choice-pill" data-val="Equal">Ngang nhau</button>
             </div>
           </div>
         </div>
 
         <div class="field-group feedback-group">
-          <label for="survey-feedback">Góp ý ngắn (không bắt buộc)</label>
-          <textarea id="survey-feedback" rows="2" placeholder="Nhận xét thêm về trải nghiệm đối chiếu trích dẫn hoặc giao diện..."></textarea>
+          <label for="survey-feedback">Góp ý <span class="opt">(không bắt buộc)</span></label>
+          <textarea id="survey-feedback" rows="2" placeholder="Nhận xét về trích dẫn, giao diện…"></textarea>
         </div>
 
         <div class="submit-row">
-          <button id="btn-submit-survey" type="button" class="btn btn-primary btn-cta">
-            📩 Nộp đánh giá &amp; Mở khóa nhãn thật (A vs B)
-          </button>
+          <button id="btn-submit-survey" type="button" class="btn btn-primary">Nộp đánh giá</button>
         </div>
         <div id="survey-submit-result" class="alert hidden"></div>
       </div>
     </section>
 
-    <!-- TAB 3: CORPUS MANAGER -->
+    <!-- TAB 3: CORPUS -->
     <section id="tab-corpus" class="tab-panel">
-      <div class="card corpus-toolbar">
-        <div class="corpus-toolbar-left">
-          <h3>📊 Bộ dữ liệu Benchmark (20 tài liệu phục vụ Thực nghiệm)</h3>
-          <p class="card-sub">
-            Đây là bộ đề thi chuẩn dùng riêng cho <strong>Khảo sát A/B (Tab 2)</strong> và <strong>Đo lường Thực nghiệm (Tab 4)</strong> của đề tài Nhóm 16 — <em>hoàn toàn tách biệt, không trộn vào tài liệu người dùng tại Tab 1</em>.
-          </p>
+      <div class="page-intro page-intro-row">
+        <div>
+          <h1>Bộ benchmark</h1>
+          <p>20 tài liệu kỹ thuật dùng cho khảo sát A/B và đo thực nghiệm. Tách biệt với tài liệu bạn đưa vào ở tab đầu.</p>
         </div>
         <form id="upload-form" class="upload-row">
-          <label class="file-label" for="corpus-file">Tải thêm (.md, .txt, .pdf):</label>
+          <label class="file-label" for="corpus-file">Thêm tài liệu</label>
           <input id="corpus-file" type="file" accept=".md,.txt,.pdf" />
-          <button type="submit" class="btn btn-secondary">⬆ Tải lên &amp; Đánh chỉ mục</button>
+          <button type="submit" class="btn btn-secondary btn-sm">Tải lên &amp; đánh chỉ mục</button>
         </form>
       </div>
       <div id="upload-status" class="status-line"></div>
 
       <div class="corpus-split">
-        <div class="card corpus-list-card">
-          <div class="card-header">
-            <h3>Danh sách tài liệu (<span id="corpus-doc-count">0</span>)</h3>
-            <span id="corpus-chunk-count" class="badge badge-neutral">0 đoạn</span>
+        <div class="panel corpus-list-card">
+          <div class="panel-head">
+            <h3>Tài liệu <span class="count" id="corpus-doc-count">0</span></h3>
+            <span id="corpus-chunk-count" class="tag">0 đoạn</span>
           </div>
-          <div class="search-box-wrap">
-            <input
-              id="corpus-search"
-              type="search"
-              placeholder="🔍 Tìm theo mã (DOC01), tiêu đề hoặc chuyên mục..."
-              aria-label="Tìm kiếm tài liệu"
-            />
-          </div>
+          <input id="corpus-search" class="search-input" type="search" placeholder="Tìm theo mã, tiêu đề, chuyên mục…" aria-label="Tìm kiếm tài liệu" />
           <div id="corpus-list" class="doc-list"></div>
         </div>
 
-        <div class="card corpus-detail-card">
-          <div class="card-header">
-            <h3 id="selected-doc-title">Chi tiết các đoạn trích (Chunks)</h3>
+        <div class="panel corpus-detail-card">
+          <div class="panel-head">
+            <h3 id="selected-doc-title">Các đoạn đã tách</h3>
           </div>
           <div id="corpus-chunks" class="evidence-list">
-            <div class="empty-state"><p>Chọn một tài liệu ở cột trái để xem nội dung đã chia đoạn.</p></div>
+            <div class="empty-state"><p>Chọn một tài liệu ở cột trái.</p></div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- TAB 4: EVALUATION DASHBOARD -->
+    <!-- TAB 4: DASHBOARD -->
     <section id="tab-dashboard" class="tab-panel">
-      <div class="card dashboard-hero">
+      <div class="page-intro page-intro-row">
         <div>
-          <h3>📊 Kết quả Thực nghiệm &amp; Đánh giá Định lượng (Nhóm 16)</h3>
-          <p class="card-sub">
-            So sánh toàn diện giữa <strong>AI Thường (Baseline)</strong> và <strong>Hệ thống Đề xuất (4 lớp kiểm chứng)</strong> trên bộ 30 kịch bản kỹ thuật chuẩn hóa.
-          </p>
+          <h1>Kết quả thực nghiệm</h1>
+          <p>Baseline RAG so với hệ thống đề xuất. <span id="exp-meta" class="muted-small"></span></p>
         </div>
         <div class="dashboard-actions">
-          <button id="btn-run-benchmark" type="button" class="btn btn-secondary">
-            🔄 Chạy Benchmark nhanh (5 đề)
-          </button>
+          <button id="btn-run-benchmark" type="button" class="btn btn-ghost btn-sm">Chạy nhanh 5 đề</button>
           <span id="benchmark-status" class="status-line"></span>
         </div>
       </div>
 
       <div id="exp-kpis" class="kpi-grid"></div>
 
-      <div class="card">
-        <div class="card-header">
-          <h3>Bảng so sánh Chỉ số Chất lượng, Độ chính xác &amp; Khả năng Truy xuất</h3>
-        </div>
-        <div class="table-wrap">
-          <table id="exp-summary-table" class="data-table"></table>
-        </div>
+      <div class="panel">
+        <div class="panel-head"><h3>Chỉ số chất lượng, độ chính xác, truy xuất</h3></div>
+        <div class="table-wrap"><table id="exp-summary-table" class="data-table"></table></div>
       </div>
 
-      <div class="card">
-        <div class="card-header">
+      <div class="panel">
+        <div class="panel-head">
           <div>
-            <h3>Phân loại Lỗi &amp; Tỷ lệ Chặn sớm (Error Taxonomy R1, G1–G5)</h3>
-            <p class="card-sub">Thể hiện tỷ lệ phát sinh lỗi ở AI thường so với tỷ lệ hệ thống Đề xuất tự động chặn hoặc gắn cảnh báo trước khi xuất báo cáo.</p>
+            <h3>Phân loại lỗi</h3>
+            <p class="panel-sub">Tỷ lệ lỗi ở mỗi hệ thống và tỷ lệ hệ thống đề xuất tự chặn hoặc cảnh báo trước khi xuất báo cáo.</p>
           </div>
         </div>
-        <div class="table-wrap">
-          <table id="exp-taxonomy-table" class="data-table"></table>
-        </div>
+        <div class="table-wrap"><table id="exp-taxonomy-table" class="data-table"></table></div>
       </div>
 
-      <div class="card">
-        <div class="card-header">
-          <h3>Biểu đồ Trực quan hóa Thực nghiệm</h3>
-        </div>
+      <div class="panel">
+        <div class="panel-head"><h3>Biểu đồ</h3></div>
         <div id="exp-charts" class="charts-grid"></div>
       </div>
 
-      <div class="card">
-        <div class="card-header">
-          <h3>Tổng hợp Khảo sát Đánh giá con người (Human Evaluation &amp; MTTV)</h3>
-        </div>
+      <div class="panel">
+        <div class="panel-head"><h3>Khảo sát người dùng (MTTV)</h3></div>
         <div id="survey-stats-box" class="survey-stats-box"></div>
       </div>
     </section>
   </main>
 
   <footer class="footer">
-    <span>AI-Assisted Technical Reporting: Quality, Accuracy and Traceability • Nhóm 16 — Trường ĐH Công nghệ Thông tin (UIT)</span>
+    AI-Assisted Technical Reporting: Quality, Accuracy and Traceability · Nhóm 16, Trường ĐH Công nghệ Thông tin (UIT)
   </footer>
 
   <script src="/static/app.js"></script>
