@@ -772,7 +772,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # be executed from the CLI (scripts/run_experiments.py).
         if limit is not None and limit > 0:
             limit = min(limit, 10)
-        res = run_benchmark_experiment(limit=limit)
+        # Serverless functions are killed at vercel.json maxDuration (60 s).
+        # Run pipelines concurrently and stop waiting after 40 s, keeping
+        # finished tasks, so the request returns well before that limit.
+        try:
+            res = run_benchmark_experiment(limit=limit, max_workers=6, time_budget_s=40.0)
+        except TimeoutError as exc:
+            raise HTTPException(status_code=504, detail=str(exc)) from exc
         res["available"] = True
         return res
 

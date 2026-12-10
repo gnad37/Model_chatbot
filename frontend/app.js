@@ -1263,11 +1263,17 @@ function initDashboardActions() {
     );
     if (!ok) return;
     btn.disabled = true;
-    setStatus(status, "Đang chạy 5 đề…", "busy");
+    setStatus(status, "Đang chạy 5 đề (tối đa khoảng 1 phút)…", "busy");
     try {
-      await fetchJson("/api/experiments/run?limit=5", { method: "POST" });
+      const res = await fetchJson("/api/experiments/run?limit=5", { method: "POST" });
       await loadExperimentSummary();
-      setStatus(status, "Đã cập nhật.", "ok");
+      const done = res.task_count ?? 0;
+      const asked = res.requested_task_count ?? done;
+      setStatus(
+        status,
+        done < asked ? `Đã cập nhật ${done}/${asked} đề (hết thời gian chờ, các đề còn lại bị bỏ qua).` : `Đã cập nhật ${done} đề.`,
+        done < asked ? "warn" : "ok"
+      );
     } catch (err) {
       setStatus(status, `Lỗi: ${err.message}`, "err");
     } finally {
