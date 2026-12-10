@@ -197,8 +197,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     if cfg.frontend_dir.exists():
         app.mount("/static", StaticFiles(directory=str(cfg.frontend_dir)), name="static")
-    if cfg.charts_dir.exists():
-        app.mount("/charts", StaticFiles(directory=str(cfg.charts_dir)), name="charts")
+    # Charts: prefer freshly generated images in the writable runtime dir
+    # (/tmp on Vercel, written by /api/experiments/run and /api/survey/stats),
+    # falling back to the bundled outputs/charts. Locally both are the same dir.
+    chart_dirs = list(dict.fromkeys([cfg.runtime_charts_dir, cfg.charts_dir]))
+
+    @app.get("/charts/{name}")
+    def serve_chart(name: str):
+        if not re.fullmatch(r"[A-Za-z0-9_\-]{1,100}\.png", name):
+            raise HTTPException(status_code=404, detail="Chart not found")
+        for chart_dir in chart_dirs:
+            path = chart_dir / name
+            if path.is_file():
+                return FileResponse(str(path), media_type="image/png", headers={"Cache-Control": "no-cache"})
+        raise HTTPException(status_code=404, detail="Chart not found")
 
     @app.get("/")
     def serve_index():

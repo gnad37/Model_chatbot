@@ -375,3 +375,40 @@ def test_blind_mapping_not_client_trusted(tmp_path: Path):
     # Random tokens are stable for a given (token, scenario, secret).
     tok = "abc123token"
     assert derive_swap(tok, "SCN_01", secret) == derive_swap(tok, "SCN_01", secret)
+
+
+def test_charts_prefer_runtime_dir_then_bundled(tmp_path: Path):
+    # Mirrors Vercel: bundled charts are read-only, fresh charts land in /tmp.
+    bundled = tmp_path / "bundled_charts"
+    runtime = tmp_path / "runtime_charts"
+    bundled.mkdir()
+    runtime.mkdir()
+    (bundled / "chart_1_three_pillars.png").write_bytes(b"\x89PNG bundled")
+    (bundled / "chart_2_citation_and_faithfulness.png").write_bytes(b"\x89PNG bundled-2")
+    (runtime / "chart_1_three_pillars.png").write_bytes(b"\x89PNG runtime")
+
+    settings = Settings(
+        llm_provider="local_extractive",
+        embedding_backend="tfidf_svd",
+        nli_backend="heuristic",
+        index_dir=tmp_path / "index",
+        logs_dir=tmp_path / "logs",
+        charts_dir=bundled,
+        runtime_charts_dir=runtime,
+        runtime_reports_dir=tmp_path / "reports",
+        survey_output_dir=tmp_path / "survey_out",
+    )
+    client = TestClient(create_app(settings=settings))
+
+    r1 = client.get("/charts/chart_1_three_pillars.png")
+    assert r1.status_code == 200
+    assert r1.content == b"\x89PNG runtime"
+    assert r1.headers["content-type"] == "image/png"
+
+    r2 = client.get("/charts/chart_2_citation_and_faithfulness.png")
+    assert r2.status_code == 200
+    assert r2.content == b"\x89PNG bundled-2"
+
+    assert client.get("/charts/missing.png").status_code == 404
+    assert client.get("/charts/..%2Fsecret.png").status_code == 404
+    assert client.get("/charts/notes.txt").status_code == 404
