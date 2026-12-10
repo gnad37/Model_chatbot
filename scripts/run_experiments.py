@@ -6,6 +6,8 @@ import argparse
 import csv
 import json
 import sys
+import time
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path
 
 import numpy as np
@@ -163,8 +165,15 @@ def run_benchmark_experiment(
     embedding_backend: str | None = None,
     nli_backend: str | None = None,
     llm_provider: str | None = None,
+    max_workers: int = 1,
+    time_budget_s: float | None = None,
 ) -> dict:
-    """Execute full Baseline vs Proposed experiment and persist logs, summaries, and charts."""
+    """Execute full Baseline vs Proposed experiment and persist logs, summaries, and charts.
+
+    max_workers > 1 runs the pipeline calls concurrently. time_budget_s stops
+    waiting once exceeded and keeps only the tasks that fully finished, so a
+    serverless request can return before the platform's hard timeout.
+    """
     settings = get_settings()
     if embedding_backend or nli_backend or llm_provider:
         settings = Settings(
@@ -207,19 +216,57 @@ def run_benchmark_experiment(
     baseline_audits: list[RunErrorAudit] = []
     proposed_audits: list[RunErrorAudit] = []
 
-    for idx, task in enumerate(tasks, start=1):
-        b_res = baseline_pipe.run(task.query)
+    requested_count = len(tasks)
+    pipeline_results: dict[tuple[int, str], object] = {}
+    if max_workers <= 1 and time_budget_s is None:
+        for i, task in enumerate(tasks):
+            pipeline_results[(i, "baseline")] = baseline_pipe.run(task.query)
+            pipeline_results[(i, "proposed")] = proposed_pipe.run(task.query)
+    else:
+        deadline = time.monotonic() + time_budget_s if time_budget_s else None
+        pool = ThreadPoolExecutor(max_workers=max(1, max_workers))
+        futures = {}
+        for i, task in enumerate(tasks):
+            futures[pool.submit(baseline_pipe.run, task.query)] = (i, "baseline")
+            futures[pool.submit(proposed_pipe.run, task.query)] = (i, "proposed")
+        pending = set(futures)
+        try:
+            while pending:
+                remaining = None if deadline is None else deadline - time.monotonic()
+                if remaining is not None and remaining <= 0:
+                    break
+                done, pending = wait(pending, timeout=remaining, return_when=FIRST_COMPLETED)
+                for fut in done:
+                    try:
+                        pipeline_results[futures[fut]] = fut.result()
+                    except Exception as exc:  # keep other tasks if one pipeline crashes
+                        print(f"Pipeline {futures[fut]} failed: {exc}", flush=True)
+        finally:
+            # Don't block on stragglers past the budget; drop queued work.
+            pool.shutdown(wait=False, cancel_futures=True)
+
+    completed = [
+        (i, task)
+        for i, task in enumerate(tasks)
+        if (i, "baseline") in pipeline_results and (i, "proposed") in pipeline_results
+    ]
+    if not completed:
+        raise TimeoutError("Không có đề nào chạy xong trong thời gian cho phép.")
+    tasks = [task for _, task in completed]
+
+    for idx, (i, task) in enumerate(completed, start=1):
+        b_res = pipeline_results[(i, "baseline")]
         b_res.metrics = evaluate_report(b_res, task)
         b_audit = audit_run_errors(b_res, task)
         baseline_audits.append(b_audit)
 
-        p_res = proposed_pipe.run(task.query)
+        p_res = pipeline_results[(i, "proposed")]
         p_res.metrics = evaluate_report(p_res, task)
         p_audit = audit_run_errors(p_res, task)
         proposed_audits.append(p_audit)
 
         print(
-            f"[{idx}/{len(tasks)}] {task.task_id} | Base={b_res.metrics.overall_score:.3f} ({b_res.llm_mode}, {b_res.latency_ms:.0f}ms) | "
+            f"[{idx}/{len(completed)}] {task.task_id} | Base={b_res.metrics.overall_score:.3f} ({b_res.llm_mode}, {b_res.latency_ms:.0f}ms) | "
             f"Prop={p_res.metrics.overall_score:.3f} ({p_res.llm_mode}, {p_res.latency_ms:.0f}ms)",
             flush=True,
         )
@@ -332,6 +379,7 @@ def run_benchmark_experiment(
 
     summary_payload = {
         "task_count": len(tasks),
+        "requested_task_count": requested_count,
         "llm_mode": llm_client.active_provider,
         "embedding_backend": index.embedding_engine.active_backend,
         "nli_backend": verifier.nli_checker.active_backend,
