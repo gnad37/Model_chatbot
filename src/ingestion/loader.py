@@ -103,14 +103,27 @@ def _extract_docx_table_markdown(tbl_elem: ET.Element) -> str:
     return "\n".join(lines)
 
 
+_DOCX_MAX_UNCOMPRESSED = 40 * 1024 * 1024  # zip-bomb guard
+_XML_ENTITY_RE = re.compile(rb"<!(DOCTYPE|ENTITY)", re.IGNORECASE)
+
+
 def _extract_docx_markdown(content_bytes: bytes) -> str:
     try:
         with zipfile.ZipFile(io.BytesIO(content_bytes)) as zf:
+            # Zip-bomb guard: reject archives whose declared decompressed size is huge.
+            total_uncompressed = sum(info.file_size for info in zf.infolist())
+            if total_uncompressed > _DOCX_MAX_UNCOMPRESSED:
+                raise ValueError("Tệp .docx giải nén vượt quá giới hạn an toàn.")
             if "word/document.xml" not in zf.namelist():
                 raise ValueError("Tệp .docx không hợp lệ (thiếu word/document.xml).")
             xml_bytes = zf.read("word/document.xml")
     except zipfile.BadZipFile as exc:
         raise ValueError("Tệp .docx bị hỏng hoặc không đúng định dạng.") from exc
+
+    # XXE / billion-laughs guard: stdlib ElementTree does not resolve external
+    # entities, but reject any DOCTYPE/ENTITY declaration outright to be safe.
+    if _XML_ENTITY_RE.search(xml_bytes):
+        raise ValueError("Tệp .docx chứa khai báo thực thể XML không được phép.")
 
     root = ET.fromstring(xml_bytes)
     body = root.find(f"{DOCX_W_NS}body")

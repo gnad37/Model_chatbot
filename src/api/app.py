@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import csv
 import json
-import random
 import re
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
@@ -12,9 +11,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
 from scripts.analyze_survey import analyze_responses
@@ -41,8 +40,53 @@ from src.schemas import (
     VerifyRequest,
     VerifyResponse,
 )
+from src.api.security import (
+    RateLimiter,
+    derive_swap,
+    deterministic_token,
+    get_client_ip,
+    hash_ip,
+    neutralize_injection,
+    new_session_token,
+)
 from src.verification.nli_checker import NLIChecker
 from src.verification.verifier import VerificationWorkflow
+
+
+# Magic-byte signatures for server-side upload validation (pentest M-04).
+_UPLOAD_MAGIC = {
+    b"%PDF": ".pdf",
+    b"PK\x03\x04": ".docx",  # OOXML / zip container
+}
+_TEXT_SUFFIXES = {".md", ".txt"}
+
+# Security response headers applied to every response (pentest M-02).
+_SECURITY_HEADERS = {
+    "Content-Security-Policy": (
+        "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+        "script-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'"
+    ),
+    "X-Frame-Options": "SAMEORIGIN",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Permissions-Policy": "geolocation=(), camera=(), microphone=()",
+    "Strict-Transport-Security": "max-age=63072000; includeSubDomains; preload",
+}
+
+
+def _rate_bucket(method: str, path: str) -> str:
+    if method == "POST":
+        if path.endswith("/api/generate/compare"):
+            return "compare"
+        if path.endswith("/api/verify"):
+            return "verify"
+        if path.endswith("/api/experiments/run"):
+            return "experiment"
+        if path.endswith("/api/corpus/upload"):
+            return "upload"
+        if path.endswith("/api/survey/submit"):
+            return "survey"
+    return "default"
 
 
 class AppState:
@@ -95,17 +139,61 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         get_state()
         yield
 
+    # Disable interactive API docs & schema on production (pentest M-07).
+    docs_enabled = cfg.expose_api_docs and not cfg.is_prod
     app = FastAPI(
         title="AI-Assisted Technical Reporting: Quality, Accuracy & Traceability",
         version="1.0.0",
         lifespan=lifespan,
+        docs_url="/docs" if docs_enabled else None,
+        redoc_url="/redoc" if docs_enabled else None,
+        openapi_url="/openapi.json" if docs_enabled else None,
     )
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=["*"],
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
+
+    # CORS allow-list (pentest L-07). "*" stays the dev default; set explicit
+    # origins via CORS_ALLOW_ORIGINS in production.
+    cors_origins = [o.strip() for o in str(cfg.cors_allow_origins).split(",") if o.strip()]
+    if cors_origins == ["*"]:
+        app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+    else:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=cors_origins,
+            allow_methods=["GET", "POST", "OPTIONS"],
+            allow_headers=["*"],
+        )
+
+    rate_limiter = RateLimiter()
+    rate_limits = cfg.parse_rate_limits()
+
+    @app.middleware("http")
+    async def security_and_rate_limit(request: Request, call_next):
+        path = request.url.path
+        # Per-IP rate limiting on costed API endpoints (pentest H-01).
+        if not cfg.disable_rate_limit and path.startswith("/api/"):
+            bucket = _rate_bucket(request.method, path)
+            if bucket != "default" or request.method == "POST":
+                max_req, window = rate_limits.get(bucket, rate_limits["default"])
+                ip = get_client_ip(request)
+                allowed, retry_after = rate_limiter.check(f"{bucket}:{ip}", max_req, window)
+                if not allowed:
+                    resp = JSONResponse(
+                        {"detail": "Quá nhiều yêu cầu. Vui lòng thử lại sau."},
+                        status_code=429,
+                    )
+                    resp.headers["Retry-After"] = str(retry_after)
+                    _finalize(resp, path)
+                    return resp
+        response = await call_next(request)
+        _finalize(response, path)
+        return response
+
+    def _finalize(response, path: str) -> None:
+        for key, value in _SECURITY_HEADERS.items():
+            response.headers.setdefault(key, value)
+        # Never cache dynamic JSON API responses (pentest M-08).
+        if path.startswith("/api/"):
+            response.headers["Cache-Control"] = "no-store"
 
     if cfg.frontend_dir.exists():
         app.mount("/static", StaticFiles(directory=str(cfg.frontend_dir)), name="static")
@@ -134,11 +222,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "survey_count": survey_count,
         }
 
+    def _safe_doc_dump(doc) -> dict[str, Any]:
+        """Serialize a document, stripping absolute server paths (pentest M-06)."""
+        data = doc.model_dump()
+        sp = data.get("source_path")
+        data["source_path"] = Path(sp).name if sp else ""
+        return data
+
     @app.get("/api/corpus")
     def list_corpus() -> dict[str, Any]:
         st = get_state()
         return {
-            "documents": [d.model_dump() for d in st.index.documents],
+            "documents": [_safe_doc_dump(d) for d in st.index.documents],
             "total_chunks": len(st.index.chunks),
         }
 
@@ -150,7 +245,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if doc_meta is None:
             raise HTTPException(status_code=404, detail=f"Document {did} not found")
         chunks = [c.model_dump() for c in st.index.chunks if c.doc_id == did]
-        return {"document": doc_meta.model_dump(), "chunks": chunks}
+        return {"document": _safe_doc_dump(doc_meta), "chunks": chunks}
 
     @app.get("/api/chunks/{chunk_id}")
     def get_chunk(chunk_id: str) -> dict[str, Any]:
@@ -162,11 +257,36 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post("/api/corpus/upload")
     async def upload_corpus_file(file: UploadFile = File(...)) -> dict[str, Any]:
+        # Disable mutable corpus ingestion in production so the benchmark corpus
+        # used by Tabs 2/3/4 stays fixed and reproducible (pentest M-05).
+        if cfg.is_prod or not cfg.allow_corpus_upload:
+            raise HTTPException(
+                status_code=403,
+                detail="Chức năng nạp tài liệu vào kho đã tắt trên môi trường này.",
+            )
         st = get_state()
         raw_name = Path(file.filename or "uploaded_doc.md").name
         suffix = Path(raw_name).suffix.lower()
         if suffix not in {".md", ".txt", ".pdf"}:
             raise HTTPException(status_code=400, detail="Chỉ hỗ trợ tệp .md, .txt hoặc .pdf")
+
+        content = await file.read()
+        # Size limit (pentest M-04).
+        if len(content) > cfg.max_upload_bytes:
+            raise HTTPException(
+                status_code=413,
+                detail=f"Tệp vượt quá giới hạn {cfg.max_upload_bytes // (1024 * 1024)} MB.",
+            )
+        if not content:
+            raise HTTPException(status_code=400, detail="Tệp tải lên rỗng.")
+        # Server-side content validation via magic bytes, not the client suffix.
+        if suffix == ".pdf" and not content.startswith(b"%PDF"):
+            raise HTTPException(status_code=415, detail="Nội dung tệp không phải PDF hợp lệ.")
+        if suffix in _TEXT_SUFFIXES:
+            try:
+                content.decode("utf-8-sig")
+            except UnicodeDecodeError:
+                raise HTTPException(status_code=415, detail="Tệp văn bản phải mã hóa UTF-8.")
 
         safe_stem = re.sub(r"[^A-Za-z0-9_\-]", "_", Path(raw_name).stem).strip("_") or "uploaded"
         existing_nums = []
@@ -183,7 +303,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         upload_dir = getattr(cfg, "upload_corpus_dir", cfg.corpus_dir)
         upload_dir.mkdir(parents=True, exist_ok=True)
         dest = upload_dir / final_name
-        content = await file.read()
         dest.write_bytes(content)
         st.reload_index()
         return {
@@ -200,10 +319,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         state_obj: AppState,
     ) -> tuple[CorpusIndex, VerificationWorkflow]:
         raw_docs: list[RawDocument] = []
+        injection_flags: list[str] = []
         if source_documents:
             for idx, doc in enumerate(source_documents, start=1):
                 cleaned = doc.content.strip()
                 if len(cleaned) >= 10:
+                    cleaned, flags = neutralize_injection(cleaned)
+                    injection_flags.extend(flags)
                     raw_docs.append(
                         RawDocument(
                             doc_id=f"USER{idx:02d}",
@@ -213,7 +335,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         )
                     )
         elif source_text and source_text.strip():
-            cleaned = source_text.strip()
+            cleaned, flags = neutralize_injection(source_text.strip())
+            injection_flags.extend(flags)
             raw_docs.append(
                 RawDocument(
                     doc_id="USER01",
@@ -222,6 +345,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     content=cleaned,
                 )
             )
+        if injection_flags:
+            # Logged for audit; surfaced to the UI is optional. Keeping this
+            # visible helps reviewers know the document attempted an override.
+            try:
+                log_path = cfg.logs_dir / "injection_flags.jsonl"
+                with log_path.open("a", encoding="utf-8") as fh:
+                    fh.write(json.dumps(
+                        {"timestamp": datetime.now(timezone.utc).isoformat(), "flags": injection_flags[:20]},
+                        ensure_ascii=False,
+                    ) + "\n")
+            except OSError:
+                pass
 
         total_chars = sum(len(d.content) for d in raw_docs)
         if not raw_docs or total_chars < 20:
@@ -390,7 +525,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         out = []
 
         for scn in scenarios:
-            swap = random.choice([True, False]) if randomize else False
+            sid = scn["scenario_id"]
+            # Server decides the A/B order and keeps it secret. The client only
+            # ever receives an opaque `session_id`; the mapping is recomputed
+            # server-side on submit via the blind secret (pentest H-03).
+            if randomize:
+                session_id = new_session_token()
+                swap = derive_swap(session_id, sid, cfg.effective_blind_secret)
+            else:
+                # Deterministic order for tests/debug: A = baseline.
+                session_id = deterministic_token(sid, swap=False)
+                swap = False
             shown_as_a = "proposed" if swap else "baseline"
             shown_as_b = "baseline" if swap else "proposed"
 
@@ -402,8 +547,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         "text": c["text"],
                         "cited_chunk_id": c.get("cited_chunk_id"),
                     }
-                    if system_kind == "proposed":
-                        # Run live VerificationWorkflow so Step 4 shows real automated alerts
+                    # The proposed system's automated alerts are the measured
+                    # treatment. They are shown only for the proposed arm by
+                    # design; set survey_reveal_verification_hints=False for a
+                    # stricter blind (pentest H-03, discussed in README).
+                    if system_kind == "proposed" and cfg.survey_reveal_verification_hints:
                         verified, _ = st.verifier.verify_report(c["text"], allow_uncited_shadow_check=True)
                         if verified:
                             v0 = verified[0]
@@ -423,13 +571,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
             out.append(
                 {
-                    "scenario_id": scn["scenario_id"],
+                    "scenario_id": sid,
                     "title": scn["title"],
                     "query": scn["query"],
                     "doc_ids": scn["doc_ids"],
                     "reference_chunks": scn["reference_chunks"],
-                    "shown_as_a": shown_as_a,
-                    "shown_as_b": shown_as_b,
+                    "session_id": session_id,
                     "version_a_claims": _prep_claims(a_raw, shown_as_a),
                     "version_b_claims": _prep_claims(b_raw, shown_as_b),
                 }
@@ -437,7 +584,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return out
 
     @app.post("/api/survey/submit")
-    def submit_survey(sub: SurveySubmission) -> dict[str, Any]:
+    def submit_survey(sub: SurveySubmission, request: Request) -> dict[str, Any]:
         scn_file = cfg.survey_dir / "ab_scenarios.json"
         if not scn_file.exists():
             raise HTTPException(status_code=500, detail="Survey scenarios file missing")
@@ -445,6 +592,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         scn = scenarios.get(sub.scenario_id)
         if scn is None:
             raise HTTPException(status_code=404, detail=f"Scenario {sub.scenario_id} not found")
+
+        # Recover the hidden A/B assignment from the server-issued session token.
+        # The client's claim about the order (if any) is ignored (pentest H-03).
+        swap = derive_swap(sub.session_id, sub.scenario_id, cfg.effective_blind_secret)
+        shown_as_a = "proposed" if swap else "baseline"
+        shown_as_b = "baseline" if swap else "proposed"
+
+        resp_json = cfg.survey_output_dir / "survey_responses.json"
+        existing = json.loads(resp_json.read_text(encoding="utf-8")) if resp_json.exists() else []
+
+        # Deduplicate one response per (participant, scenario) (pentest H-02).
+        for r in existing:
+            if r.get("participant_id") == sub.participant_id and r.get("scenario_id") == sub.scenario_id:
+                raise HTTPException(
+                    status_code=409,
+                    detail="Người tham gia này đã gửi phản hồi cho kịch bản này.",
+                )
+
+        # Flag implausibly fast reviews as low quality (pentest H-02).
+        min_mttv = cfg.survey_min_mttv_seconds
+        low_quality = bool(min_mttv > 0 and (sub.mttv_a_seconds < min_mttv or sub.mttv_b_seconds < min_mttv))
 
         def _grade(user_ratings, true_claims: list[dict]) -> tuple[float, list[dict]]:
             key_map = {c["claim_id"]: c for c in true_claims}
@@ -469,12 +637,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             acc = correct / max(len(true_claims), 1)
             return round(acc, 4), details
 
-        a_truth = scn["proposed_claims"] if sub.shown_as_a == "proposed" else scn["baseline_claims"]
-        b_truth = scn["proposed_claims"] if sub.shown_as_b == "proposed" else scn["baseline_claims"]
+        a_truth = scn["proposed_claims"] if shown_as_a == "proposed" else scn["baseline_claims"]
+        b_truth = scn["proposed_claims"] if shown_as_b == "proposed" else scn["baseline_claims"]
         acc_a, details_a = _grade(sub.claims_a, a_truth)
         acc_b, details_b = _grade(sub.claims_b, b_truth)
 
-        if sub.shown_as_a == "baseline":
+        if shown_as_a == "baseline":
             b_mttv, p_mttv = sub.mttv_a_seconds, sub.mttv_b_seconds
             b_acc, p_acc = acc_a, acc_b
             b_rub, p_rub = sub.rubric_a.model_dump(), sub.rubric_b.model_dump()
@@ -486,17 +654,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if sub.preferred_version == "Equal":
             pref_sys = "equal"
         elif sub.preferred_version == "A":
-            pref_sys = sub.shown_as_a
+            pref_sys = shown_as_a
         else:
-            pref_sys = sub.shown_as_b
+            pref_sys = shown_as_b
 
         record = {
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "participant_id": sub.participant_id,
             "role_group": sub.role_group,
             "scenario_id": sub.scenario_id,
-            "shown_as_a": sub.shown_as_a,
-            "shown_as_b": sub.shown_as_b,
+            "shown_as_a": shown_as_a,
+            "shown_as_b": shown_as_b,
             "baseline_mttv_seconds": b_mttv,
             "proposed_mttv_seconds": p_mttv,
             "baseline_claim_accuracy": b_acc,
@@ -508,10 +676,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "trust_in_system": sub.trust_in_system,
             "preferred_system": pref_sys,
             "open_feedback": sub.open_feedback,
+            # Audit / quality-control fields (pentest H-02, M-05).
+            "low_quality": low_quality,
+            "ip_hash": hash_ip(get_client_ip(request), cfg.ip_hash_salt),
+            "user_agent": (request.headers.get("user-agent") or "")[:300],
         }
 
-        resp_json = cfg.survey_output_dir / "survey_responses.json"
-        existing = json.loads(resp_json.read_text(encoding="utf-8")) if resp_json.exists() else []
         existing.append(record)
         resp_json.write_text(json.dumps(existing, ensure_ascii=False, indent=2), encoding="utf-8")
 
@@ -537,6 +707,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     "cognitive_load_reduction": r["cognitive_load_reduction"],
                     "trust_in_system": r["trust_in_system"],
                     "preferred_system": r["preferred_system"],
+                    "low_quality": r.get("low_quality", False),
                     "open_feedback": r["open_feedback"],
                 }
             )
@@ -551,8 +722,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "status": "saved",
             "total_submissions": len(existing),
             "unblinded": {
-                "version_a_was": sub.shown_as_a,
-                "version_b_was": sub.shown_as_b,
+                "version_a_was": shown_as_a,
+                "version_b_was": shown_as_b,
                 "accuracy_a": acc_a,
                 "accuracy_b": acc_b,
                 "details_a": details_a,
@@ -567,8 +738,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if not resp_json.exists():
             return {"n_respondents": 0}
         rows = json.loads(resp_json.read_text(encoding="utf-8"))
+        # Exclude low-quality (implausibly fast) submissions from analysis
+        # while keeping them in the raw log for auditing (pentest H-02).
+        clean_rows = [r for r in rows if not r.get("low_quality", False)]
         out_charts_dir = getattr(cfg, "runtime_charts_dir", cfg.charts_dir)
-        return analyze_responses(rows, out_charts_dir, is_synthetic_demo=False)
+        result = analyze_responses(clean_rows, out_charts_dir, is_synthetic_demo=False)
+        if isinstance(result, dict):
+            result["n_excluded_low_quality"] = len(rows) - len(clean_rows)
+        return result
 
     @app.get("/api/experiments/summary")
     def get_experiment_summary() -> dict[str, Any]:
@@ -578,13 +755,31 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return {"available": False, "message": "Chưa chạy thực nghiệm benchmark."}
         data = json.loads(summary_file.read_text(encoding="utf-8"))
         data["available"] = True
+        # Surface provenance so the dashboard can show which run the figures
+        # come from and flag partial runs (pentest L-02).
+        try:
+            data["created_at"] = datetime.fromtimestamp(
+                summary_file.stat().st_mtime, tz=timezone.utc
+            ).isoformat()
+        except OSError:
+            pass
         return data
 
     @app.post("/api/experiments/run")
     def trigger_experiment_run(limit: int | None = None) -> dict[str, Any]:
+        # Guard against accidental quota burn: cap the number of tasks a single
+        # public call may launch (pentest H-01 / L-02). The full run is meant to
+        # be executed from the CLI (scripts/run_experiments.py).
+        if limit is not None and limit > 0:
+            limit = min(limit, 10)
         res = run_benchmark_experiment(limit=limit)
         res["available"] = True
         return res
+
+    @app.get("/robots.txt", response_class=PlainTextResponse)
+    def robots() -> str:
+        # Discourage indexing of the demo app (pentest L-06).
+        return "User-agent: *\nDisallow: /\n"
 
     return app
 
