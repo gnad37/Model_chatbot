@@ -412,3 +412,55 @@ def test_charts_prefer_runtime_dir_then_bundled(tmp_path: Path):
     assert client.get("/charts/missing.png").status_code == 404
     assert client.get("/charts/..%2Fsecret.png").status_code == 404
     assert client.get("/charts/notes.txt").status_code == 404
+
+
+def test_survey_batch_merge_and_dedup(tmp_path: Path):
+    client = _make_isolated_client(tmp_path)
+
+    rec1 = {
+        "timestamp": "2026-12-11T05:00:00Z",
+        "participant_id": "SV_01",
+        "role_group": "student_it_ai",
+        "scenario_id": "SCN_01",
+        "shown_as_a": "baseline",
+        "shown_as_b": "proposed",
+        "baseline_mttv_seconds": 300.0,
+        "proposed_mttv_seconds": 120.0,
+        "baseline_claim_accuracy": 0.6,
+        "proposed_claim_accuracy": 1.0,
+        "baseline_rubric": {"quality": 3, "accuracy": 3, "traceability": 2},
+        "proposed_rubric": {"quality": 5, "accuracy": 5, "traceability": 5},
+        "verification_workflow_helpfulness": 5,
+        "cognitive_load_reduction": 4,
+        "trust_in_system": 5,
+        "preferred_system": "proposed",
+    }
+    rec2 = {
+        "record": {
+            **rec1,
+            "timestamp": "2026-12-11T05:10:00Z",
+            "participant_id": "SV_02",
+            "baseline_mttv_seconds": 260.0,
+            "proposed_mttv_seconds": 140.0,
+        }
+    }
+    rec_low_q = {
+        **rec1,
+        "timestamp": "2026-12-11T05:20:00Z",
+        "participant_id": "SV_FAST",
+        "low_quality": True,
+    }
+    # Duplicate of rec1 must be deduplicated; low_quality must be excluded from stats
+    r_batch = client.post(
+        "/api/survey/analyze-batch",
+        json={"records": [rec1, rec2, rec1, rec_low_q]},
+    )
+    assert r_batch.status_code == 200
+    bdata = r_batch.json()
+    assert bdata["deduplicated_count"] == 1
+    assert bdata["stats"]["n_respondents"] == 2
+    assert bdata["stats"]["n_excluded_low_quality"] == 1
+    assert bdata["stats"]["mttv_seconds"]["reduction_pct"] > 0
+
+    r_bad = client.post("/api/survey/analyze-batch", json={"records": [{"invalid": True}]})
+    assert r_bad.status_code == 400

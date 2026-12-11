@@ -16,7 +16,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
-from scripts.analyze_survey import analyze_responses
+from scripts.analyze_survey import (
+    analyze_responses,
+    normalize_survey_records,
+    records_to_flat_rows,
+)
 from scripts.run_experiments import run_benchmark_experiment
 from src.config import Settings, get_settings
 from src.evaluation.metrics import evaluate_report
@@ -36,6 +40,7 @@ from src.schemas import (
     EvidenceSnippet,
     RawDocument,
     RetrievedChunk,
+    SurveyBatchRequest,
     SurveySubmission,
     VerifyRequest,
     VerifyResponse,
@@ -697,32 +702,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         existing.append(record)
         resp_json.write_text(json.dumps(existing, ensure_ascii=False, indent=2), encoding="utf-8")
 
-        flat = []
-        for r in existing:
-            flat.append(
-                {
-                    "timestamp": r["timestamp"],
-                    "participant_id": r["participant_id"],
-                    "role_group": r["role_group"],
-                    "scenario_id": r["scenario_id"],
-                    "baseline_mttv_seconds": r["baseline_mttv_seconds"],
-                    "proposed_mttv_seconds": r["proposed_mttv_seconds"],
-                    "baseline_claim_accuracy": r["baseline_claim_accuracy"],
-                    "proposed_claim_accuracy": r["proposed_claim_accuracy"],
-                    "baseline_quality": r["baseline_rubric"]["quality"],
-                    "baseline_accuracy": r["baseline_rubric"]["accuracy"],
-                    "baseline_traceability": r["baseline_rubric"]["traceability"],
-                    "proposed_quality": r["proposed_rubric"]["quality"],
-                    "proposed_accuracy": r["proposed_rubric"]["accuracy"],
-                    "proposed_traceability": r["proposed_rubric"]["traceability"],
-                    "verification_workflow_helpfulness": r["verification_workflow_helpfulness"],
-                    "cognitive_load_reduction": r["cognitive_load_reduction"],
-                    "trust_in_system": r["trust_in_system"],
-                    "preferred_system": r["preferred_system"],
-                    "low_quality": r.get("low_quality", False),
-                    "open_feedback": r["open_feedback"],
-                }
-            )
+        flat = records_to_flat_rows(existing)
         csv_path = cfg.survey_output_dir / "survey_responses.csv"
         if flat:
             with csv_path.open("w", encoding="utf-8-sig", newline="") as fh:
@@ -758,6 +738,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if isinstance(result, dict):
             result["n_excluded_low_quality"] = len(rows) - len(clean_rows)
         return result
+
+    @app.post("/api/survey/analyze-batch")
+    def analyze_survey_batch(req: SurveyBatchRequest) -> dict[str, Any]:
+        clean_records, dup_count = normalize_survey_records(req.records)
+        if not clean_records:
+            raise HTTPException(
+                status_code=400,
+                detail="Không tìm thấy phiếu khảo sát hợp lệ trong dữ liệu gửi lên.",
+            )
+        clean_rows = [r for r in clean_records if not r.get("low_quality", False)]
+        out_charts_dir = getattr(cfg, "runtime_charts_dir", cfg.charts_dir)
+        stats = analyze_responses(clean_rows, out_charts_dir, is_synthetic_demo=False)
+        if isinstance(stats, dict):
+            stats["n_excluded_low_quality"] = len(clean_records) - len(clean_rows)
+        return {
+            "stats": stats,
+            "merged_records": clean_records,
+            "deduplicated_count": dup_count,
+        }
 
     @app.get("/api/experiments/summary")
     def get_experiment_summary() -> dict[str, Any]:

@@ -7,6 +7,7 @@ import json
 import random
 import sys
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -15,6 +16,106 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.config import get_settings
+
+
+def _valid_rubric(rubric: Any) -> bool:
+    if not isinstance(rubric, dict):
+        return False
+    return all(k in rubric and isinstance(rubric[k], (int, float)) for k in ("quality", "accuracy", "traceability"))
+
+
+def normalize_survey_records(raw_records: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], int]:
+    """Validate, unwrap, and deduplicate exported survey response records."""
+    required_numeric = (
+        "baseline_mttv_seconds",
+        "proposed_mttv_seconds",
+        "baseline_claim_accuracy",
+        "proposed_claim_accuracy",
+        "verification_workflow_helpfulness",
+        "cognitive_load_reduction",
+        "trust_in_system",
+    )
+    clean: list[dict[str, Any]] = []
+    seen_keys: set[tuple[str, str, str]] = set()
+    duplicates_skipped = 0
+
+    for item in raw_records:
+        if not isinstance(item, dict):
+            continue
+        rec = item.get("record") if isinstance(item.get("record"), dict) else item
+        if not all(k in rec and isinstance(rec[k], (int, float)) for k in required_numeric):
+            continue
+        if not (_valid_rubric(rec.get("baseline_rubric")) and _valid_rubric(rec.get("proposed_rubric"))):
+            continue
+
+        ts = str(rec.get("timestamp", "")).strip()
+        if ts:
+            key = (ts, str(rec.get("participant_id", "")).strip(), str(rec.get("scenario_id", "")).strip())
+            if key in seen_keys:
+                duplicates_skipped += 1
+                continue
+            seen_keys.add(key)
+
+        clean.append(
+            {
+                "timestamp": ts,
+                "participant_id": str(rec.get("participant_id", "anon")),
+                "role_group": str(rec.get("role_group", "student_it_ai")),
+                "scenario_id": str(rec.get("scenario_id", "")),
+                "shown_as_a": str(rec.get("shown_as_a", "baseline")),
+                "shown_as_b": str(rec.get("shown_as_b", "proposed")),
+                "baseline_mttv_seconds": float(rec["baseline_mttv_seconds"]),
+                "proposed_mttv_seconds": float(rec["proposed_mttv_seconds"]),
+                "baseline_claim_accuracy": float(rec["baseline_claim_accuracy"]),
+                "proposed_claim_accuracy": float(rec["proposed_claim_accuracy"]),
+                "baseline_rubric": {
+                    "quality": int(rec["baseline_rubric"]["quality"]),
+                    "accuracy": int(rec["baseline_rubric"]["accuracy"]),
+                    "traceability": int(rec["baseline_rubric"]["traceability"]),
+                },
+                "proposed_rubric": {
+                    "quality": int(rec["proposed_rubric"]["quality"]),
+                    "accuracy": int(rec["proposed_rubric"]["accuracy"]),
+                    "traceability": int(rec["proposed_rubric"]["traceability"]),
+                },
+                "verification_workflow_helpfulness": int(rec["verification_workflow_helpfulness"]),
+                "cognitive_load_reduction": int(rec["cognitive_load_reduction"]),
+                "trust_in_system": int(rec["trust_in_system"]),
+                "preferred_system": str(rec.get("preferred_system", "equal")),
+                "low_quality": bool(rec.get("low_quality", False)),
+                "open_feedback": str(rec.get("open_feedback", "")),
+            }
+        )
+    return clean, duplicates_skipped
+
+
+def records_to_flat_rows(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Flatten nested survey records into CSV-friendly rows."""
+    return [
+        {
+            "timestamp": r.get("timestamp", ""),
+            "participant_id": r.get("participant_id", ""),
+            "role_group": r.get("role_group", ""),
+            "scenario_id": r.get("scenario_id", ""),
+            "baseline_mttv_seconds": r["baseline_mttv_seconds"],
+            "proposed_mttv_seconds": r["proposed_mttv_seconds"],
+            "baseline_claim_accuracy": r["baseline_claim_accuracy"],
+            "proposed_claim_accuracy": r["proposed_claim_accuracy"],
+            "baseline_quality": r["baseline_rubric"]["quality"],
+            "baseline_accuracy": r["baseline_rubric"]["accuracy"],
+            "baseline_traceability": r["baseline_rubric"]["traceability"],
+            "proposed_quality": r["proposed_rubric"]["quality"],
+            "proposed_accuracy": r["proposed_rubric"]["accuracy"],
+            "proposed_traceability": r["proposed_rubric"]["traceability"],
+            "verification_workflow_helpfulness": r["verification_workflow_helpfulness"],
+            "cognitive_load_reduction": r["cognitive_load_reduction"],
+            "trust_in_system": r["trust_in_system"],
+            "preferred_system": r.get("preferred_system", "equal"),
+            "low_quality": bool(r.get("low_quality", False)),
+            "open_feedback": r.get("open_feedback", ""),
+        }
+        for r in records
+    ]
 
 
 def _paired_tests(baseline_vals: list[float], proposed_vals: list[float]) -> dict:

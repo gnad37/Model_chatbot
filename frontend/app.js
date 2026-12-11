@@ -7,6 +7,9 @@ const state = {
   evidenceMap: {},
   lastCompare: null,
   activeView: "proposed",
+  lastSurveyRecord: null,
+  mergedSurveyRecords: [],
+  mergedSurveyStats: null,
   timers: {
     active: null,
     aSeconds: 0,
@@ -14,6 +17,8 @@ const state = {
     intervalId: null,
   },
 };
+
+const SURVEY_STORAGE_KEY = "knnn_survey_records_v1";
 
 const SAMPLE_USER_DOC = {
   title: "Báo cáo hiệu năng hệ thống xử lý giao dịch PaymentCore v3.2",
@@ -145,6 +150,129 @@ function extractCitedChunkIds(text) {
     ids.add(m[1].replace(/[^A-Za-z0-9_]/g, ""));
   }
   return Array.from(ids);
+}
+
+function triggerTextDownload(filename, content, mimeType = "application/json;charset=utf-8") {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function loadLocalSurveyRecords() {
+  try {
+    const raw = localStorage.getItem(SURVEY_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveLocalSurveyRecord(record) {
+  if (!record) return;
+  try {
+    const existing = loadLocalSurveyRecords();
+    const key = `${record.timestamp || ""}|${record.participant_id || ""}|${record.scenario_id || ""}`;
+    const already = existing.some(
+      (r) => `${r.timestamp || ""}|${r.participant_id || ""}|${r.scenario_id || ""}` === key
+    );
+    if (!already) {
+      existing.push(record);
+      localStorage.setItem(SURVEY_STORAGE_KEY, JSON.stringify(existing));
+    }
+  } catch {
+    // Ignore storage quota or private mode issues
+  }
+}
+
+function refreshSurveyExportBar(justSubmittedRecord = null) {
+  const bar = document.getElementById("survey-export-bar");
+  const note = document.getElementById("survey-export-note");
+  const btnLast = document.getElementById("btn-download-last-survey");
+  const btnCopy = document.getElementById("btn-copy-last-survey");
+  const btnAll = document.getElementById("btn-download-all-local-surveys");
+  if (!bar) return;
+
+  if (justSubmittedRecord) {
+    state.lastSurveyRecord = justSubmittedRecord;
+  }
+  const localRecords = loadLocalSurveyRecords();
+  const hasAny = Boolean(state.lastSurveyRecord || localRecords.length);
+  bar.classList.toggle("hidden", !hasAny);
+  if (!hasAny) return;
+
+  if (btnLast) btnLast.classList.toggle("hidden", !state.lastSurveyRecord);
+  if (btnCopy) btnCopy.classList.toggle("hidden", !state.lastSurveyRecord);
+  if (btnAll) btnAll.classList.toggle("hidden", !localRecords.length);
+  if (note) {
+    note.textContent = `Hiện có ${localRecords.length} phiếu đã lưu trên trình duyệt này. Tải .json hoặc sao chép gửi nhóm trưởng để gộp vào tab Kết quả.`;
+  }
+}
+
+function parseSurveyJsonBlocks(rawText) {
+  const txt = String(rawText || "").trim();
+  if (!txt) return [];
+
+  const unwrapList = (val) => {
+    if (Array.isArray(val)) return val;
+    if (val && typeof val === "object") {
+      if (Array.isArray(val.merged_records)) return val.merged_records;
+      return [val];
+    }
+    return [];
+  };
+
+  try {
+    return unwrapList(JSON.parse(txt));
+  } catch {
+    // Fall through to balanced JSON block scanner for concatenated pastes
+  }
+
+  const out = [];
+  let inString = false;
+  let escapeNext = false;
+  let depth = 0;
+  let startIdx = -1;
+
+  for (let i = 0; i < txt.length; i += 1) {
+    const ch = txt[i];
+    if (escapeNext) {
+      escapeNext = false;
+      continue;
+    }
+    if (inString) {
+      if (ch === "\\") escapeNext = true;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+      continue;
+    }
+    if (ch === "{" || ch === "[") {
+      if (depth === 0) startIdx = i;
+      depth += 1;
+    } else if (ch === "}" || ch === "]") {
+      if (depth > 0) depth -= 1;
+      if (depth === 0 && startIdx !== -1) {
+        try {
+          const parsed = JSON.parse(txt.slice(startIdx, i + 1));
+          out.push(...unwrapList(parsed));
+        } catch {
+          // Skip invalid fragment
+        }
+        startIdx = -1;
+      }
+    }
+  }
+  return out;
 }
 
 async function fetchJson(url, options = {}, attempt = 0) {
@@ -910,17 +1038,22 @@ async function submitSurvey() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
+    if (res.record) {
+      saveLocalSurveyRecord(res.record);
+      refreshSurveyExportBar(res.record);
+    }
     const u = res.unblinded || {};
     const labelName = (raw) => (raw === "proposed" ? "hệ thống đề xuất" : "baseline");
     out.className = "alert alert-success";
     out.innerHTML = `
-      <strong>Đã lưu phiếu (tổng ${esc(res.total_submissions)} phiếu).</strong>
+      <strong>Đã lưu phiếu (tổng ${esc(res.total_submissions)} phiếu trên phiên máy chủ).</strong>
       <div style="margin-top:6px;">
         Bản A là <strong>${labelName(u.version_a_was)}</strong> — bạn đánh giá đúng ${pct(u.accuracy_a)}, mất ${payload.mttv_a_seconds}s.<br />
         Bản B là <strong>${labelName(u.version_b_was)}</strong> — bạn đánh giá đúng ${pct(u.accuracy_b)}, mất ${payload.mttv_b_seconds}s.
       </div>
     `;
     out.classList.remove("hidden");
+    loadSurveyStats();
   } catch (err) {
     out.className = "alert alert-warning";
     out.textContent = `Không gửi được phiếu: ${err.message}`;
@@ -938,6 +1071,47 @@ function initSurvey() {
   document.getElementById("btn-timer-a").addEventListener("click", () => startTimer("A"));
   document.getElementById("btn-timer-b").addEventListener("click", () => startTimer("B"));
   document.getElementById("btn-submit-survey").addEventListener("click", submitSurvey);
+
+  const btnLast = document.getElementById("btn-download-last-survey");
+  if (btnLast) {
+    btnLast.addEventListener("click", () => {
+      if (!state.lastSurveyRecord) return;
+      const pid = (state.lastSurveyRecord.participant_id || "anon").replace(/[^A-Za-z0-9_\-]/g, "_");
+      const scn = (state.lastSurveyRecord.scenario_id || "SCN").replace(/[^A-Za-z0-9_\-]/g, "_");
+      triggerTextDownload(`survey_${pid}_${scn}.json`, JSON.stringify([state.lastSurveyRecord], null, 2));
+    });
+  }
+
+  const btnCopy = document.getElementById("btn-copy-last-survey");
+  if (btnCopy) {
+    btnCopy.addEventListener("click", async () => {
+      if (!state.lastSurveyRecord) return;
+      try {
+        await navigator.clipboard.writeText(JSON.stringify(state.lastSurveyRecord));
+        const orig = btnCopy.textContent;
+        btnCopy.textContent = "Đã sao chép JSON";
+        setTimeout(() => {
+          btnCopy.textContent = orig;
+        }, 2000);
+      } catch (err) {
+        alert(`Không tự sao chép được (${err.message}); vui lòng dùng nút Tải phiếu (.json).`);
+      }
+    });
+  }
+
+  const btnAll = document.getElementById("btn-download-all-local-surveys");
+  if (btnAll) {
+    btnAll.addEventListener("click", () => {
+      const localRecs = loadLocalSurveyRecords();
+      if (!localRecs.length) return;
+      triggerTextDownload(
+        `survey_local_${localRecs.length}_phieu.json`,
+        JSON.stringify(localRecs, null, 2)
+      );
+    });
+  }
+
+  refreshSurveyExportBar();
 }
 
 // =========================================================================
@@ -1211,43 +1385,362 @@ async function loadExperimentSummary() {
   }
 }
 
+function drawSurveyChart(stats) {
+  const wrap = document.getElementById("survey-chart-wrap");
+  const canvas = document.getElementById("survey-chart-canvas");
+  if (!wrap || !canvas || !stats || !stats.n_respondents) {
+    if (wrap) wrap.classList.add("hidden");
+    return;
+  }
+  wrap.classList.remove("hidden");
+
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width;
+  const H = canvas.height;
+
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, W, H);
+
+  const mttv = stats.mttv_seconds || {};
+  const bMttv = Number(mttv.baseline_mean || 0);
+  const pMttv = Number(mttv.proposed_mean || 0);
+  const redPct = Number(mttv.reduction_pct || 0);
+
+  const drawBarPanel = () => {
+    const px = 72;
+    const py = 74;
+    const pw = 420;
+    const ph = 315;
+    const maxVal = Math.max(bMttv, pMttv, 10) * 1.22;
+
+    ctx.fillStyle = "#1c1b19";
+    ctx.font = "bold 16px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(
+      `Thời gian xác minh MTTV — Giảm ${redPct.toFixed(1)}% (N=${stats.n_respondents})`,
+      px + pw / 2,
+      38
+    );
+
+    ctx.strokeStyle = "#e2e0d9";
+    ctx.lineWidth = 1;
+    ctx.font = "12px Segoe UI, sans-serif";
+    ctx.fillStyle = "#77746c";
+    ctx.textAlign = "right";
+    for (let t = 0; t <= 4; t += 1) {
+      const y = py + ph - (t / 4) * ph;
+      const val = (maxVal * t) / 4;
+      ctx.beginPath();
+      ctx.moveTo(px, y);
+      ctx.lineTo(px + pw, y);
+      ctx.stroke();
+      ctx.fillText(`${Math.round(val)}s`, px - 8, y + 4);
+    }
+
+    const bars = [
+      { label: "Baseline RAG", val: bMttv, color: "#64748b", cx: px + pw * 0.3 },
+      { label: "Hệ thống Đề xuất", val: pMttv, color: "#1e4f8a", cx: px + pw * 0.72 },
+    ];
+    const bw = 96;
+    bars.forEach((b) => {
+      const bh = (b.val / maxVal) * ph;
+      const bx = b.cx - bw / 2;
+      const by = py + ph - bh;
+      ctx.fillStyle = b.color;
+      ctx.fillRect(bx, by, bw, bh);
+
+      ctx.fillStyle = "#1c1b19";
+      ctx.font = "bold 14px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(`${b.val.toFixed(1)}s`, b.cx, by - 8);
+
+      ctx.fillStyle = "#47453f";
+      ctx.font = "bold 13px Segoe UI, sans-serif";
+      ctx.fillText(b.label, b.cx, py + ph + 24);
+    });
+  };
+
+  const drawLikertPanel = () => {
+    const px = 615;
+    const py = 74;
+    const pw = 455;
+    const ph = 315;
+    const likert = stats.likert_rubric || {};
+    const groups = [
+      { label: "Quality (Chất lượng)", key: "quality" },
+      { label: "Accuracy (Chính xác)", key: "accuracy" },
+      { label: "Traceability (Truy xuất)", key: "traceability" },
+    ];
+
+    ctx.fillStyle = "#1c1b19";
+    ctx.font = "bold 16px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("Điểm Rubric 3 Trụ cột (Thang Likert 1–5)", px + pw / 2, 38);
+
+    ctx.font = "12px Segoe UI, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#94a3b8";
+    ctx.fillRect(px + pw - 245, 50, 14, 10);
+    ctx.fillStyle = "#47453f";
+    ctx.fillText("Baseline RAG", px + pw - 226, 59);
+    ctx.fillStyle = "#2c7548";
+    ctx.fillRect(px + pw - 125, 50, 14, 10);
+    ctx.fillStyle = "#47453f";
+    ctx.fillText("Hệ thống Đề xuất", px + pw - 106, 59);
+
+    ctx.strokeStyle = "#e2e0d9";
+    ctx.lineWidth = 1;
+    ctx.fillStyle = "#77746c";
+    ctx.textAlign = "right";
+    for (let v = 0; v <= 5; v += 1) {
+      const y = py + ph - (v / 5) * ph;
+      ctx.beginPath();
+      ctx.moveTo(px, y);
+      ctx.lineTo(px + pw, y);
+      ctx.stroke();
+      ctx.fillText(String(v), px - 8, y + 4);
+    }
+
+    const slot = pw / groups.length;
+    const bw = 42;
+    groups.forEach((g, idx) => {
+      const row = likert[g.key] || {};
+      const bVal = Number(row.baseline_mean || 0);
+      const pVal = Number(row.proposed_mean || 0);
+      const cx = px + slot * (idx + 0.5);
+
+      const bH = (bVal / 5) * ph;
+      const pH = (pVal / 5) * ph;
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.fillRect(cx - bw - 3, py + ph - bH, bw, bH);
+      ctx.fillStyle = "#2c7548";
+      ctx.fillRect(cx + 3, py + ph - pH, bw, pH);
+
+      ctx.fillStyle = "#1c1b19";
+      ctx.font = "bold 12px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(bVal.toFixed(2), cx - bw / 2 - 3, py + ph - bH - 6);
+      ctx.fillText(pVal.toFixed(2), cx + bw / 2 + 3, py + ph - pH - 6);
+
+      ctx.fillStyle = "#47453f";
+      ctx.font = "bold 12px Segoe UI, sans-serif";
+      ctx.fillText(g.label, cx, py + ph + 24);
+    });
+  };
+
+  drawBarPanel();
+  drawLikertPanel();
+}
+
+function buildSurveyMarkdownSummary(stats) {
+  const n = stats.n_respondents || 0;
+  const mttv = stats.mttv_seconds || {};
+  const errAcc = stats.error_detection_accuracy || {};
+  const lik = stats.likert_rubric || {};
+  const wf = stats.verification_workflow_ratings || {};
+  const pref = stats.preference_counts || {};
+
+  const rowLik = (label, key) => {
+    const r = lik[key] || {};
+    const b = Number(r.baseline_mean || 0);
+    const p = Number(r.proposed_mean || 0);
+    const diff = p - b;
+    return `| ${label} | ${b.toFixed(2)}/5 | ${p.toFixed(2)}/5 | ${diff >= 0 ? "+" : ""}${diff.toFixed(2)} |`;
+  };
+
+  const bErr = Number(errAcc.baseline_mean || 0) * 100;
+  const pErr = Number(errAcc.proposed_mean || 0) * 100;
+  const errDiff = pErr - bErr;
+
+  return [
+    `### Tổng hợp Khảo sát Đánh giá Chéo Thực tế (N = ${n} lượt)`,
+    "",
+    "| Tiêu chí đánh giá | Baseline RAG | Hệ thống Đề xuất | Chênh lệch / Cải thiện |",
+    "| :--- | :--- | :--- | :--- |",
+    `| Thời gian kiểm chứng (MTTV) | ${Number(mttv.baseline_mean || 0).toFixed(1)}s | ${Number(mttv.proposed_mean || 0).toFixed(1)}s | Giảm ${Number(mttv.reduction_pct || 0).toFixed(1)}% |`,
+    `| Tỷ lệ phát hiện đúng lỗi | ${bErr.toFixed(1)}% | ${pErr.toFixed(1)}% | ${errDiff >= 0 ? "+" : ""}${errDiff.toFixed(1)}% |`,
+    rowLik("Chất lượng báo cáo (Quality)", "quality"),
+    rowLik("Độ chính xác thông số (Accuracy)", "accuracy"),
+    rowLik("Khả năng truy xuất nguồn (Traceability)", "traceability"),
+    "",
+    `- **Tính hữu ích nhãn kiểm chứng:** ${Number(wf.helpfulness_mean || 0).toFixed(2)}/5`,
+    `- **Giảm tải nhận thức:** ${Number(wf.cognitive_load_reduction_mean || 0).toFixed(2)}/5`,
+    `- **Độ tin cậy vào hệ thống:** ${Number(wf.trust_mean || 0).toFixed(2)}/5`,
+    `- **Mức độ ưu tiên chọn:** Proposed = ${pref.proposed ?? 0} | Baseline = ${pref.baseline ?? 0} | Ngang nhau = ${pref.equal ?? 0}`,
+  ].join("\n");
+}
+
+function renderSurveyDetailTable(stats) {
+  const table = document.getElementById("survey-detail-table");
+  if (!table) return;
+  if (!stats || !stats.n_respondents) {
+    table.classList.add("hidden");
+    return;
+  }
+  const mttv = stats.mttv_seconds || {};
+  const errAcc = stats.error_detection_accuracy || {};
+  const lik = stats.likert_rubric || {};
+  const pref = stats.preference_counts || {};
+  const likRow = (label, key) => {
+    const r = lik[key] || {};
+    const b = Number(r.baseline_mean || 0);
+    const p = Number(r.proposed_mean || 0);
+    const d = p - b;
+    return `<tr><td><strong>${esc(label)}</strong></td><td class="num">${b.toFixed(2)} / 5</td><td class="num"><strong>${p.toFixed(2)} / 5</strong></td><td class="num up">${d >= 0 ? "+" : ""}${d.toFixed(2)}</td></tr>`;
+  };
+
+  table.classList.remove("hidden");
+  table.innerHTML = `
+    <thead>
+      <tr>
+        <th>Tiêu chí khảo sát (N = ${esc(stats.n_respondents)})</th>
+        <th class="num">Baseline</th>
+        <th class="num">Đề xuất</th>
+        <th class="num">Chênh lệch</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Thời gian kiểm chứng (MTTV)</strong></td>
+        <td class="num">${Number(mttv.baseline_mean || 0).toFixed(1)}s</td>
+        <td class="num"><strong>${Number(mttv.proposed_mean || 0).toFixed(1)}s</strong></td>
+        <td class="num up">Giảm ${Number(mttv.reduction_pct || 0).toFixed(1)}%</td>
+      </tr>
+      <tr>
+        <td><strong>Tỷ lệ phát hiện lỗi đúng</strong></td>
+        <td class="num">${pct(errAcc.baseline_mean ?? 0)}</td>
+        <td class="num"><strong>${pct(errAcc.proposed_mean ?? 0)}</strong></td>
+        <td class="num up">+${((Number(errAcc.proposed_mean || 0) - Number(errAcc.baseline_mean || 0)) * 100).toFixed(1)}%</td>
+      </tr>
+      ${likRow("Chất lượng trình bày (Quality)", "quality")}
+      ${likRow("Độ chính xác số liệu (Accuracy)", "accuracy")}
+      ${likRow("Khả năng truy xuất nguồn (Traceability)", "traceability")}
+      <tr>
+        <td><strong>Lựa chọn ưu tiên</strong></td>
+        <td class="num">Baseline: ${esc(pref.baseline ?? 0)}</td>
+        <td class="num"><strong>Proposed: ${esc(pref.proposed ?? 0)}</strong></td>
+        <td class="num">Ngang nhau: ${esc(pref.equal ?? 0)}</td>
+      </tr>
+    </tbody>
+  `;
+}
+
+function renderSurveyAnalysis(stats, records = []) {
+  const box = document.getElementById("survey-stats-box");
+  if (!box) return;
+  const exportButtons = [
+    "btn-export-survey-csv",
+    "btn-export-survey-json",
+    "btn-copy-survey-md",
+    "btn-download-survey-chart",
+  ];
+
+  if (!stats || !stats.n_respondents) {
+    box.style.display = "block";
+    box.innerHTML =
+      '<div class="empty-state"><p>Chưa có phiếu khảo sát. Gửi phiếu ở tab <b>Khảo sát A/B</b> hoặc bấm <b>Gộp nhiều tệp phiếu (.json)</b> ở trên.</p></div>';
+    exportButtons.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.classList.add("hidden");
+    });
+    drawSurveyChart(null);
+    renderSurveyDetailTable(null);
+    return;
+  }
+
+  state.mergedSurveyStats = stats;
+  if (records && records.length) {
+    state.mergedSurveyRecords = records;
+  }
+
+  box.style.display = "";
+  const mttv = stats.mttv_seconds || {};
+  const errAcc = stats.error_detection_accuracy || {};
+  const wf = stats.verification_workflow_ratings || {};
+  const reduction = mttv.reduction_pct ?? mttv.speedup_pct;
+  box.innerHTML = `
+    <div class="kpi-card">
+      <div class="kpi-label">Số phiếu</div>
+      <div class="kpi-val">${esc(stats.n_respondents)}</div>
+      <div class="kpi-sub">${stats.n_excluded_low_quality ? `đã loại ${esc(stats.n_excluded_low_quality)} phiếu quá nhanh` : "phiếu A/B mù hợp lệ"}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">MTTV (đề xuất)</div>
+      <div class="kpi-val">${esc(mttv.proposed_mean ?? 0)}s</div>
+      <div class="kpi-sub">Baseline ${esc(mttv.baseline_mean ?? 0)}s${reduction != null ? ` · giảm ${esc(reduction)}%` : ""}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Đánh giá đúng</div>
+      <div class="kpi-val">${pct(errAcc.proposed_mean ?? 0)}</div>
+      <div class="kpi-sub">Baseline ${pct(errAcc.baseline_mean ?? 0)}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Hữu ích</div>
+      <div class="kpi-val">${esc(wf.helpfulness_mean ?? 0)}<span class="muted-small"> / 5</span></div>
+      <div class="kpi-sub">Giảm tải ${esc(wf.cognitive_load_reduction_mean ?? 0)} · Tin cậy ${esc(wf.trust_mean ?? 0)}</div>
+    </div>
+  `;
+
+  exportButtons.forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if ((id === "btn-export-survey-csv" || id === "btn-export-survey-json") && !state.mergedSurveyRecords.length) {
+      el.classList.add("hidden");
+    } else {
+      el.classList.remove("hidden");
+    }
+  });
+
+  drawSurveyChart(stats);
+  renderSurveyDetailTable(stats);
+}
+
+async function analyzeSurveyBatch(newRecords, statusLabel = "") {
+  const statusEl = document.getElementById("survey-merge-status");
+  const combined = [...state.mergedSurveyRecords, ...newRecords];
+  if (!combined.length) {
+    setStatus(statusEl, "Không tìm thấy phiếu khảo sát hợp lệ nào.", "warn");
+    return;
+  }
+  setStatus(statusEl, "Đang gộp, khử trùng lặp và tính thống kê…", "busy");
+  try {
+    const res = await fetchJson("/api/survey/analyze-batch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ records: combined }),
+    });
+    renderSurveyAnalysis(res.stats, res.merged_records || []);
+    const dupText = res.deduplicated_count ? ` (đã lọc ${res.deduplicated_count} bản trùng)` : "";
+    setStatus(
+      statusEl,
+      `${statusLabel || "Đã gộp xong"}: tổng ${res.stats?.n_respondents || 0} phiếu hợp lệ${dupText}.`,
+      "ok"
+    );
+  } catch (err) {
+    setStatus(statusEl, `Lỗi gộp khảo sát: ${err.message}`, "err");
+  }
+}
+
 async function loadSurveyStats() {
   const box = document.getElementById("survey-stats-box");
   if (!box) return;
   try {
     const s = await fetchJson("/api/survey/stats");
-    if (!s.n_respondents) {
-      box.style.display = "block";
-      box.innerHTML = '<div class="empty-state"><p>Chưa có phiếu khảo sát. Gửi phiếu ở tab <b>Khảo sát A/B</b>.</p></div>';
+    const localRecs = loadLocalSurveyRecords();
+    if (s.n_respondents > 0) {
+      renderSurveyAnalysis(s, localRecs);
       return;
     }
-    box.style.display = "";
-    const mttv = s.mttv_seconds || {};
-    const errAcc = s.error_detection_accuracy || {};
-    const wf = s.verification_workflow_ratings || {};
-    const reduction = mttv.reduction_pct ?? mttv.speedup_pct;
-    box.innerHTML = `
-      <div class="kpi-card">
-        <div class="kpi-label">Số phiếu</div>
-        <div class="kpi-val">${esc(s.n_respondents)}</div>
-        <div class="kpi-sub">${s.n_excluded_low_quality ? `đã loại ${esc(s.n_excluded_low_quality)} phiếu quá nhanh` : "phiếu A/B mù hợp lệ"}</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">MTTV (đề xuất)</div>
-        <div class="kpi-val">${esc(mttv.proposed_mean ?? 0)}s</div>
-        <div class="kpi-sub">Baseline ${esc(mttv.baseline_mean ?? 0)}s${reduction != null ? ` · giảm ${esc(reduction)}%` : ""}</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Đánh giá đúng</div>
-        <div class="kpi-val">${pct(errAcc.proposed_mean ?? 0)}</div>
-        <div class="kpi-sub">Baseline ${pct(errAcc.baseline_mean ?? 0)}</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Hữu ích</div>
-        <div class="kpi-val">${esc(wf.helpfulness_mean ?? 0)}<span class="muted-small"> / 5</span></div>
-        <div class="kpi-sub">Giảm tải ${esc(wf.cognitive_load_reduction_mean ?? 0)} · Tin cậy ${esc(wf.trust_mean ?? 0)}</div>
-      </div>
-    `;
+    if (localRecs.length > 0 && !state.mergedSurveyRecords.length) {
+      await analyzeSurveyBatch(localRecs, "Tự động nạp từ trình duyệt này");
+      return;
+    }
+    if (state.mergedSurveyStats) {
+      renderSurveyAnalysis(state.mergedSurveyStats, state.mergedSurveyRecords);
+      return;
+    }
+    renderSurveyAnalysis(s, []);
   } catch (err) {
     box.innerHTML = `<div class="muted-small">Không tải được thống kê khảo sát: ${esc(err.message)}</div>`;
   }
@@ -1280,6 +1773,146 @@ function initDashboardActions() {
       btn.disabled = false;
     }
   });
+
+  const fileInput = document.getElementById("survey-import-files");
+  if (fileInput) {
+    fileInput.addEventListener("change", async () => {
+      const files = Array.from(fileInput.files || []);
+      if (!files.length) return;
+      const batch = [];
+      for (const f of files) {
+        try {
+          const text = await f.text();
+          batch.push(...parseSurveyJsonBlocks(text));
+        } catch {
+          // Ignore unreadable file
+        }
+      }
+      await analyzeSurveyBatch(batch, `Đã đọc ${files.length} tệp JSON`);
+      fileInput.value = "";
+    });
+  }
+
+  const btnTogglePaste = document.getElementById("btn-toggle-survey-paste");
+  const pastePanel = document.getElementById("survey-paste-panel");
+  if (btnTogglePaste && pastePanel) {
+    btnTogglePaste.addEventListener("click", () => {
+      pastePanel.classList.toggle("hidden");
+    });
+  }
+
+  const btnAnalyzePaste = document.getElementById("btn-analyze-pasted-surveys");
+  if (btnAnalyzePaste) {
+    btnAnalyzePaste.addEventListener("click", async () => {
+      const raw = document.getElementById("survey-paste-input").value;
+      const parsed = parseSurveyJsonBlocks(raw);
+      await analyzeSurveyBatch(parsed, "Đã gộp từ đoạn JSON dán vào");
+    });
+  }
+
+  const btnExportCsv = document.getElementById("btn-export-survey-csv");
+  if (btnExportCsv) {
+    btnExportCsv.addEventListener("click", () => {
+      const recs = state.mergedSurveyRecords;
+      if (!recs.length) return;
+      const headers = [
+        "timestamp",
+        "participant_id",
+        "role_group",
+        "scenario_id",
+        "baseline_mttv_seconds",
+        "proposed_mttv_seconds",
+        "baseline_claim_accuracy",
+        "proposed_claim_accuracy",
+        "baseline_quality",
+        "baseline_accuracy",
+        "baseline_traceability",
+        "proposed_quality",
+        "proposed_accuracy",
+        "proposed_traceability",
+        "verification_workflow_helpfulness",
+        "cognitive_load_reduction",
+        "trust_in_system",
+        "preferred_system",
+        "low_quality",
+        "open_feedback",
+      ];
+      const csvEsc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const lines = [headers.join(",")];
+      recs.forEach((r) => {
+        const vals = [
+          r.timestamp,
+          r.participant_id,
+          r.role_group,
+          r.scenario_id,
+          r.baseline_mttv_seconds,
+          r.proposed_mttv_seconds,
+          r.baseline_claim_accuracy,
+          r.proposed_claim_accuracy,
+          r.baseline_rubric?.quality,
+          r.baseline_rubric?.accuracy,
+          r.baseline_rubric?.traceability,
+          r.proposed_rubric?.quality,
+          r.proposed_rubric?.accuracy,
+          r.proposed_rubric?.traceability,
+          r.verification_workflow_helpfulness,
+          r.cognitive_load_reduction,
+          r.trust_in_system,
+          r.preferred_system,
+          Boolean(r.low_quality),
+          r.open_feedback,
+        ];
+        lines.push(vals.map(csvEsc).join(","));
+      });
+      triggerTextDownload(
+        `survey_responses_merged_${recs.length}.csv`,
+        `\uFEFF${lines.join("\n")}`,
+        "text/csv;charset=utf-8"
+      );
+    });
+  }
+
+  const btnExportJson = document.getElementById("btn-export-survey-json");
+  if (btnExportJson) {
+    btnExportJson.addEventListener("click", () => {
+      if (!state.mergedSurveyRecords.length) return;
+      triggerTextDownload(
+        `survey_responses_merged_${state.mergedSurveyRecords.length}.json`,
+        JSON.stringify(state.mergedSurveyRecords, null, 2)
+      );
+    });
+  }
+
+  const btnCopyMd = document.getElementById("btn-copy-survey-md");
+  if (btnCopyMd) {
+    btnCopyMd.addEventListener("click", async () => {
+      if (!state.mergedSurveyStats) return;
+      try {
+        await navigator.clipboard.writeText(buildSurveyMarkdownSummary(state.mergedSurveyStats));
+        const orig = btnCopyMd.textContent;
+        btnCopyMd.textContent = "Đã sao chép Markdown";
+        setTimeout(() => {
+          btnCopyMd.textContent = orig;
+        }, 2000);
+      } catch (err) {
+        alert(`Không sao chép được: ${err.message}`);
+      }
+    });
+  }
+
+  const btnDownloadChart = document.getElementById("btn-download-survey-chart");
+  if (btnDownloadChart) {
+    btnDownloadChart.addEventListener("click", () => {
+      const canvas = document.getElementById("survey-chart-canvas");
+      if (!canvas) return;
+      const a = document.createElement("a");
+      a.href = canvas.toDataURL("image/png");
+      a.download = "chart_4_survey_mttv_likert.png";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    });
+  }
 }
 
 // =========================================================================

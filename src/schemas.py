@@ -286,3 +286,9 @@ class SurveySubmission(BaseModel):
     preferred_version: Literal["A", "B", "Equal"] = "B"
     open_feedback: str = ""
     extra: dict[str, Any] = Field(default_factory=dict)
+
+
+class SurveyBatchRequest(BaseModel):
+    """Batch of exported participant survey JSON records to merge and analyze."""
+
+    records: list[dict[str, Any]] = Field(..., min_length=1, max_length=500)

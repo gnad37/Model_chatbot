@@ -1279,6 +1279,65 @@ textarea:focus {
 .survey-stats-box .kpi-card:first-child { padding-left: 0; }
 .survey-stats-box .kpi-card + .kpi-card { border-left: 1px solid var(--line); }
 
+.survey-export-bar {
+  margin-top: 12px;
+  padding: 12px 14px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.survey-export-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.survey-export-actions,
+.survey-merge-actions,
+.survey-merge-exports {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.survey-merge-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.survey-paste-panel {
+  background: var(--surface-2);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius);
+  padding: 12px;
+  margin-bottom: 12px;
+}
+
+.survey-chart-wrap {
+  margin-top: 14px;
+  padding: 12px;
+  background: #ffffff;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.survey-chart-wrap canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
 /* ---------------------------------------------------------------
    Footer
    --------------------------------------------------------------- */

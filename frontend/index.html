@@ -319,6 +319,23 @@
           <button id="btn-submit-survey" type="button" class="btn btn-primary">Nộp đánh giá</button>
         </div>
         <div id="survey-submit-result" class="alert hidden"></div>
+        <div id="survey-export-bar" class="survey-export-bar hidden">
+          <div class="survey-export-info">
+            <strong>Lưu trữ phiếu khảo sát (gửi về cho nhóm trưởng để gộp)</strong>
+            <span id="survey-export-note" class="muted-small"></span>
+          </div>
+          <div class="survey-export-actions">
+            <button id="btn-download-last-survey" type="button" class="btn btn-primary btn-sm hidden">
+              Tải phiếu vừa nộp (.json)
+            </button>
+            <button id="btn-copy-last-survey" type="button" class="btn btn-ghost btn-sm hidden">
+              Sao chép mã JSON
+            </button>
+            <button id="btn-download-all-local-surveys" type="button" class="btn btn-secondary btn-sm hidden">
+              Tải toàn bộ phiếu trên máy (.json)
+            </button>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -394,8 +411,65 @@
       </div>
 
       <div class="panel">
-        <div class="panel-head"><h3>Khảo sát người dùng (MTTV)</h3></div>
+        <div class="panel-head">
+          <div>
+            <h3>Khảo sát người dùng (MTTV)</h3>
+            <p class="panel-sub">Gộp nhiều tệp .json hoặc đoạn mã JSON do thành viên gửi về để tính thống kê, xuất CSV/Markdown và tải biểu đồ.</p>
+          </div>
+        </div>
+
+        <div class="survey-merge-toolbar">
+          <div class="survey-merge-actions">
+            <label class="btn btn-primary btn-sm file-upload-btn" for="survey-import-files">
+              Gộp nhiều tệp phiếu (.json)
+            </label>
+            <input id="survey-import-files" type="file" accept=".json" multiple class="hidden" />
+            <button id="btn-toggle-survey-paste" type="button" class="btn btn-ghost btn-sm">
+              Dán mã JSON từ tin nhắn
+            </button>
+          </div>
+          <div class="survey-merge-exports">
+            <button id="btn-export-survey-csv" type="button" class="btn btn-ghost btn-sm hidden">
+              Xuất CSV tổng hợp
+            </button>
+            <button id="btn-export-survey-json" type="button" class="btn btn-ghost btn-sm hidden">
+              Xuất JSON đã gộp
+            </button>
+            <button id="btn-copy-survey-md" type="button" class="btn btn-ghost btn-sm hidden">
+              Sao chép bảng Markdown
+            </button>
+            <button id="btn-download-survey-chart" type="button" class="btn btn-secondary btn-sm hidden">
+              Tải biểu đồ (.png)
+            </button>
+          </div>
+        </div>
+
+        <div id="survey-paste-panel" class="survey-paste-panel hidden">
+          <label for="survey-paste-input" class="muted-small" style="display:block;margin-bottom:6px;">
+            Dán 1 hoặc nhiều đoạn mã JSON phiếu khảo sát gửi qua Zalo/Messenger:
+          </label>
+          <textarea
+            id="survey-paste-input"
+            rows="4"
+            placeholder='{"participant_id": "sv_01", ...}'
+          ></textarea>
+          <div style="margin-top:8px;display:flex;justify-content:flex-end;">
+            <button id="btn-analyze-pasted-surveys" type="button" class="btn btn-primary btn-sm">
+              Gộp &amp; phân tích JSON đã dán
+            </button>
+          </div>
+        </div>
+
+        <div id="survey-merge-status" class="status-line"></div>
         <div id="survey-stats-box" class="survey-stats-box"></div>
+
+        <div id="survey-chart-wrap" class="survey-chart-wrap hidden">
+          <canvas id="survey-chart-canvas" width="1120" height="460"></canvas>
+        </div>
+
+        <div class="table-wrap" style="margin-top:12px;">
+          <table id="survey-detail-table" class="data-table hidden"></table>
+        </div>
       </div>
     </section>
   </main>
